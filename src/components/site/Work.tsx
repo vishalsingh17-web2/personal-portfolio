@@ -5,7 +5,7 @@ import { Details } from './Details'
 import { List, Tags } from './lists'
 import { Sequence } from './Sequence'
 import { Drift, Rise } from './motion'
-import { usePaced, useProgress, useStill } from './scroll'
+import { useProgress, useStill } from './scroll'
 import { work, type Story } from './story'
 
 function JobHeader({ job }: { job: Experience }) {
@@ -34,13 +34,12 @@ const settle = { ease: [easeOut, (t: number) => t, easeIn] }
 function Act({ story }: { story: Story }) {
   const still = useStill()
   const [ref, progress] = useProgress<HTMLElement>(['start end', 'end start'])
-  // The act holds the screen from a third to two thirds of its way across; the scene plays as it settles and while
-  // it holds, and takes at least a couple of seconds however fast the page is scrolled.
-  const frames = usePaced(useTransform(progress, [0.26, 0.58], [0, 1]), 2.4, 58)
-  const textY = useTransform(progress, [0.06, 0.34, 0.67, 0.95], [90, 0, 0, -60], settle)
-  const textOpacity = useTransform(progress, [0.1, 0.28, 0.76, 0.92], [0, 1, 1, 0])
-  const sceneY = useTransform(progress, [0.04, 0.34, 0.67, 1], ['9%', '0%', '0%', '-9%'], settle)
-  const sceneScale = useTransform(progress, [0.04, 0.34, 0.67, 1], [0.92, 1, 1.01, 1.04], settle)
+  // The act holds the screen from 0.3 to 0.7 of its way across. The scene starts once it holds and ends before it lets go.
+  const frames = useTransform(progress, [0.3, 0.66], [0, 1])
+  const textY = useTransform(progress, [0.05, 0.3, 0.7, 0.95], [90, 0, 0, -60], settle)
+  const textOpacity = useTransform(progress, [0.1, 0.26, 0.76, 0.92], [0, 1, 1, 0])
+  const sceneY = useTransform(progress, [0.04, 0.3, 0.7, 1], ['9%', '0%', '0%', '-9%'], settle)
+  const sceneScale = useTransform(progress, [0.04, 0.3, 0.7, 1], [0.92, 1, 1.01, 1.04], settle)
   return (
     <article ref={ref} className="act">
       <div className="act-stage">
