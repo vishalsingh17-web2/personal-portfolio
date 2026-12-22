@@ -253,17 +253,28 @@ interface IPhone3DProps {
 
 export function IPhone3D({ children, className = '' }: IPhone3DProps) {
   const [visible, setVisible] = useState(() => !document.hidden)
+  const [glError, setGlError] = useState<unknown>(null)
   useEffect(() => {
     const update = () => setVisible(!document.hidden)
     document.addEventListener('visibilitychange', update)
     return () => document.removeEventListener('visibilitychange', update)
   }, [])
 
+  // R3F starts the renderer asynchronously, so rethrow here where the error boundary can catch it.
+  if (glError) throw glError
+
   return (
     <div className={`w-full h-full bg-transparent ${className}`}>
       <Canvas camera={{ position: [0, 0, 8], fov: 45 }}
         dpr={[1, 1.5]} frameloop={visible ? 'demand' : 'never'}
-        gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
+        gl={defaults => {
+          try {
+            return new THREE.WebGLRenderer({ ...defaults, antialias: true, alpha: true, powerPreference: 'low-power' })
+          } catch (error) {
+            setGlError(error ?? new Error('WebGL could not start'))
+            throw error
+          }
+        }}
         style={{ width: '100%', height: '100%' }}>
         <ambientLight intensity={0.75} />
         <spotLight position={[5, 10, 5]} angle={0.3} penumbra={1} intensity={1} />

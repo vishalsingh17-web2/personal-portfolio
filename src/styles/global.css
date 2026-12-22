@@ -348,6 +348,7 @@ body {
 .starfield-layer > span { position: absolute; border-radius: 50%; background: #a6b7ce; }
 @keyframes starfield-drift { to { transform: translate3d(1%, .5%, 0); } }
 .phone-loading { position: relative; top: 6.5%; height: 87%; width: min(100%, 325px); margin-inline: auto; border: 1px solid #626974; border-radius: 42px; background: #09090b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; color: #a4a4b1; font-size: 14px; }
+.phone-flat { height: 100%; max-width: 100%; aspect-ratio: 390 / 840; margin-inline: auto; overflow: hidden; border: 4px solid #15171b; outline: 1px solid #626974; border-radius: 56px; background: #000; }
 @media (prefers-reduced-motion: reduce) { .starfield-layer { animation: none; } }
 
 /* Size against the content surface: works on real phones and inside the 3D phone. */

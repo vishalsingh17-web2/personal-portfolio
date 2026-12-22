@@ -5,6 +5,8 @@ import { Github, Linkedin, Twitter, Mail, MapPin, ArrowRight } from 'lucide-reac
 import { personalInfo } from '@/data/portfolio-data'
 import { StarField } from '@/components/visuals/StarField'
 import { PhoneContent } from '@/components/phone/PhoneContent'
+import { FlatPhone, PhoneErrorBoundary } from '@/components/visuals/FlatPhone'
+import { supportsWebGL } from '@/lib/webgl'
 
 const DesktopPhone = lazy(() => import('@/components/visuals/DesktopPhone'))
 
@@ -14,6 +16,7 @@ const MOBILE_BREAKPOINT = 1024
 export function HeroWithPhone() {
   const [isMobile, setIsMobile] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const [webgl] = useState(supportsWebGL)
   const shouldReduceMotion = useReducedMotion() ?? false
   const [projectsRequest, setProjectsRequest] = useState(0)
   const spotlightRef = useRef<HTMLDivElement>(null)
@@ -219,14 +222,18 @@ export function HeroWithPhone() {
               transition={{ delay: 0.3, duration: 0.8, ease: 'easeOut' }}
               className="desktop-phone-stage"
             >
-              <Suspense fallback={
-                <div className="phone-loading" role="status">
-                  <img src="/illustrations/overview.svg" alt="" width="52" height="56" />
-                  <span>Opening overview…</span>
-                </div>
-              }>
-                <DesktopPhone projectsRequest={projectsRequest} />
-              </Suspense>
+              {webgl ? (
+                <PhoneErrorBoundary fallback={<FlatPhone projectsRequest={projectsRequest} />}>
+                  <Suspense fallback={
+                    <div className="phone-loading" role="status">
+                      <img src="/illustrations/overview.svg" alt="" width="52" height="56" />
+                      <span>Opening overview…</span>
+                    </div>
+                  }>
+                    <DesktopPhone projectsRequest={projectsRequest} />
+                  </Suspense>
+                </PhoneErrorBoundary>
+              ) : <FlatPhone projectsRequest={projectsRequest} />}
             </motion.div>
           </div>
         </div>
