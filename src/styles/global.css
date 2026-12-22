@@ -218,7 +218,6 @@ body {
 .ios-eyebrow { font-size: 11px; letter-spacing: .07em; line-height: 1.6; color: var(--ios-secondary); font-weight: 500; }
 .ios-profile h2 { font-size: 32px; font-weight: 650; letter-spacing: -.035em; line-height: 1.2; margin: 8px 0; }
 .ios-profile p { color: var(--ios-body); font-size: 15px; line-height: 1.5; }
-.ios-profile-device { width: 84px; height: auto; margin: -16px -10px -16px auto; flex-shrink: 0; }
 .ios-profile-footer { border-top: .5px solid var(--ios-line); display: flex; align-items: center; gap: 7px; color: var(--ios-secondary); padding: 13px var(--ios-inset); font-size: 13px; }
 .ios-chevron { color: var(--ios-secondary); flex-shrink: 0; }
 .ios-menu-row { position: relative; display: flex; gap: 13px; align-items: center; min-height: 70px; width: 100%; padding: 14px 16px; text-align: left; transition: background .15s; }
@@ -387,7 +386,6 @@ body {
   .ios-section { margin-bottom: 24px; }
   .ios-section-label { padding-inline: 4px; }
   .ios-profile { padding-block: 20px; }
-  .ios-profile-device { width: 76px; }
   .ios-menu-row { gap: 10px; padding-inline: 12px; }
   .ios-menu-row + .ios-menu-row::before { left: 51px; }
   .ios-menu-text { gap: 4px; }

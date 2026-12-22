@@ -23,7 +23,8 @@ function Device() {
 const SOFTBOXES: { size: [number, number]; position: [number, number, number]; intensity: number }[] = [
   { size: [3, 12], position: [-9, 2, 3], intensity: 7 },
   { size: [3, 11], position: [9, 1, 1], intensity: 8 },
-  { size: [4, 11], position: [6.5, 1, -7.5], intensity: 3.5 }, // lights the visible side of the frame
+  { size: [4, 11], position: [6.5, 1, -7.5], intensity: 3.5 }, // these two light the sides of the frame
+  { size: [4, 11], position: [-6.5, 1, -7.5], intensity: 3.5 },
   { size: [11, 2.5], position: [0, 9, 3], intensity: 6 },
   { size: [8, 1], position: [0, -8, 4], intensity: 1.5 },
 ]
@@ -85,40 +86,40 @@ function placeScreen(element: HTMLElement, model: THREE.Object3D, camera: THREE.
   element.style.visibility = 'visible'
 }
 
+// Turned to show the metal edge until the cursor moves.
+const REST = { pitch: 0.05, yaw: -0.34 }
+
 interface InteractivePhoneProps {
   screen: RefObject<HTMLDivElement | null>
   visible: boolean
-  facing: boolean
 }
 
-// Mouse input updates refs rather than rebuilding geometry on every pointer move.
-function InteractivePhone({ screen, visible, facing }: InteractivePhoneProps) {
+// The phone looks at the cursor: straight ahead when the cursor is over its centre, turning
+// further the farther away it is. Mouse input updates refs rather than React state.
+function InteractivePhone({ screen, visible }: InteractivePhoneProps) {
   const groupRef = useRef<THREE.Group>(null)
-  const mouse = useRef({ x: 0, y: 0 })
-  const activeUntil = useRef(0)
+  const target = useRef(REST)
   const reduceMotion = useReducedMotion()
+  const canvas = useThree(state => state.gl.domElement)
   const invalidate = useThree(state => state.invalidate)
   const size = useThree(state => state.size)
 
   // Also runs on resize, so the HTML screen follows the new canvas size.
   useEffect(() => {
     if (!visible) return
-    activeUntil.current = performance.now() + 1200
     invalidate()
     if (reduceMotion) return
 
-    const wake = () => {
-      activeUntil.current = performance.now() + 1200
+    const move = (event: MouseEvent) => {
+      const { left, top, width, height } = canvas.getBoundingClientRect()
+      const x = (event.clientX - left - width / 2) / width
+      const y = (event.clientY - top - height / 2) / height
+      target.current = { pitch: 0.16 * Math.tanh(y * 1.4), yaw: 0.38 * Math.tanh(x * 1.2) }
       invalidate()
     }
-    const move = (event: MouseEvent) => {
-      mouse.current.x = (event.clientX / window.innerWidth) * 2 - 1
-      mouse.current.y = -(event.clientY / window.innerHeight) * 2 + 1
-      wake()
-    }
     const leave = () => {
-      mouse.current = { x: 0, y: 0 }
-      wake()
+      target.current = REST
+      invalidate()
     }
     window.addEventListener('mousemove', move)
     document.addEventListener('mouseleave', leave)
@@ -126,34 +127,27 @@ function InteractivePhone({ screen, visible, facing }: InteractivePhoneProps) {
       window.removeEventListener('mousemove', move)
       document.removeEventListener('mouseleave', leave)
     }
-  }, [invalidate, reduceMotion, visible, facing, size])
+  }, [canvas, invalidate, reduceMotion, visible, size])
 
   useFrame((state, delta) => {
     const group = groupRef.current
     if (!group || !visible) return
     if (reduceMotion) {
       group.rotation.set(0.03, -0.12, 0)
-      group.position.y = 0
     } else {
-      const active = performance.now() < activeUntil.current
-      // Rest turned to show the metal edge; face the visitor while they use the screen.
-      const targetX = facing ? 0.01 - mouse.current.y * 0.02 : 0.05 - mouse.current.y * 0.06
-      const targetY = facing ? -0.06 + mouse.current.x * 0.03 : -0.34 + mouse.current.x * 0.1
-      const targetBob = active ? Math.sin(state.clock.elapsedTime * 0.75) * 0.025 : 0
-      const ease = 1 - Math.exp(-6 * Math.min(delta, 0.05))
-      group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, targetX, ease)
-      group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetY, ease)
-      group.position.y = THREE.MathUtils.lerp(group.position.y, targetBob, ease)
+      const { pitch, yaw } = target.current
+      const step = Math.min(delta, 0.05)
+      group.rotation.x = THREE.MathUtils.damp(group.rotation.x, pitch, 7, step)
+      group.rotation.y = THREE.MathUtils.damp(group.rotation.y, yaw, 7, step)
 
-      // Settle after interaction, then stop requesting frames while idle.
-      if (active || Math.abs(group.rotation.x - targetX) > 0.0001 ||
-        Math.abs(group.rotation.y - targetY) > 0.0001 || Math.abs(group.position.y) > 0.0001) invalidate()
+      // Stop requesting frames once settled.
+      if (Math.abs(group.rotation.x - pitch) > 0.0001 || Math.abs(group.rotation.y - yaw) > 0.0001) invalidate()
     }
     if (screen.current) placeScreen(screen.current, group, state.camera, state.size.width, state.size.height)
   })
 
   return (
-    <group ref={groupRef} rotation={[0.05, -0.34, 0]}>
+    <group ref={groupRef} rotation={[REST.pitch, REST.yaw, 0]}>
       <Suspense fallback={null}><Device /></Suspense>
     </group>
   )
@@ -161,14 +155,12 @@ function InteractivePhone({ screen, visible, facing }: InteractivePhoneProps) {
 
 interface IPhone3DProps {
   children: ReactNode
-  reading?: boolean
   className?: string
 }
 
-export function IPhone3D({ children, reading = false, className = '' }: IPhone3DProps) {
+export function IPhone3D({ children, className = '' }: IPhone3DProps) {
   const screenRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(() => !document.hidden)
-  const [engaged, setEngaged] = useState(false)
   const [glError, setGlError] = useState<unknown>(null)
   useEffect(() => {
     const update = () => setVisible(!document.hidden)
@@ -196,16 +188,12 @@ export function IPhone3D({ children, reading = false, className = '' }: IPhone3D
         style={{ width: '100%', height: '100%' }}>
         <StudioReflections />
         <directionalLight position={[-5, 6, 7]} intensity={1.2} />
-        <InteractivePhone screen={screenRef} visible={visible} facing={reading || engaged} />
+        <InteractivePhone screen={screenRef} visible={visible} />
       </Canvas>
       <div
         ref={screenRef}
         className="phone-screen"
         style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT, borderRadius: SCREEN_RADIUS }}
-        onPointerEnter={() => setEngaged(true)}
-        onPointerLeave={() => setEngaged(false)}
-        onFocus={() => setEngaged(true)}
-        onBlur={() => setEngaged(false)}
       >
         {children}
         <span className="phone-camera" aria-hidden="true" />

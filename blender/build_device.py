@@ -376,10 +376,6 @@ def still(path, yaw, pitch, roll, distance, size, target=(0, 0, 0)):
     bpy.ops.render.render(write_still=True)
 
 
-# Back view for the mobile profile card, where the site loads no 3D.
-scene.render.image_settings.file_format = 'WEBP'
-scene.render.image_settings.quality = 82
-still(os.path.join(ROOT, 'public/models/hero/device-back.webp'), 152, 8, -10, 16.6, (300, 390))
 scene.render.image_settings.file_format = 'PNG'
 
 out = option('--stills')

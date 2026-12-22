@@ -45,7 +45,7 @@ pnpm preview
 
 ## 3D model
 
-`blender/build_device.py` generates everything 3D: `blender/device.blend`, the desktop model in `public/models/hero/hero-device.glb` and the mobile still in `public/models/hero/device-back.webp`. Edit the script and rerun it with Blender 5.3 rather than editing the outputs by hand, because it overwrites them. On macOS:
+`blender/build_device.py` generates `blender/device.blend` and the desktop model in `public/models/hero/hero-device.glb`. Edit the script and rerun it with Blender 5.3 rather than editing the outputs by hand, because it overwrites them. On macOS:
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_device.py
