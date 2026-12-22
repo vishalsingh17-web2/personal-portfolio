@@ -13,7 +13,7 @@ A developer portfolio with two views on large screens. **Desktop** is a full pag
 ## Features
 
 - Desktop / Mobile switch; Three.js loads only when the Mobile view is opened
-- Live JSON-to-form demo on the desktop page
+- Bright desktop page with Blender-rendered scenes, full details for every role and project in dialogs, and a playable chess puzzle
 - Original 3D phone with a titanium frame, polished edges, antenna bands and side buttons
 - Flat CSS phone with the same content when WebGL or the 3D files are unavailable
 - Interactive HTML overlay (portfolio content) synchronized with the 3D phone geometry
@@ -53,10 +53,12 @@ pnpm preview
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_device.py -- --screen blender/screens/overview.png
 ```
 
-With `--screen` it also renders the two phones in the desktop page's hero (`public/images/`) from the captures in `blender/screens/`. Retake those captures when the phone UI changes.
+`--screen` puts a capture of the phone UI on the model's display. Retake the capture when that UI changes.
+
+`blender/build_scenes.py` renders the desktop page's pictures into `public/images/` from that file. Run it the same way; add `-- --only hero,chat` to render some of them, or `-- --draft /some/folder` for quick half-size drafts.
 
 ## Customisation
 
-All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skills`, and `education` there. The desktop page also has some copy of its own in `src/components/site/PortfolioSite.tsx`, including which bullets each role shows first, and a drawing per project in `src/components/site/Diagrams.tsx`, matched by project title.
+All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skills`, and `education` there. The desktop page's short summaries and the picture for each role and project are in `src/components/site/story.ts`, matched by company name and project title; its other copy is in `src/components/site/PortfolioSite.tsx`.
 
 Place your resume PDF at `public/resume.pdf` to enable the Resume screen download/view buttons.

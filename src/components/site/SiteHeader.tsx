@@ -8,7 +8,7 @@ const views = [
   { id: 'phone', label: 'Mobile', icon: Smartphone },
 ] as const
 
-const links = ['Experience', 'Projects', 'About', 'Contact']
+const links = ['Work', 'Projects', 'About', 'Contact']
 
 // Shared by both desktop-size views, so the switch never moves when it is used.
 export function SiteHeader({ view, onViewChange }: { view: View; onViewChange: (view: View) => void }) {

@@ -1,80 +1,62 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { track } from '@vercel/analytics'
-import { ArrowDown, ArrowUpRight, Check, Copy, Download, Plus } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy, Plus } from 'lucide-react'
 import { education, experiences, personalInfo, projects, skills, type Experience, type Project } from '@/data/portfolio-data'
 import type { View } from '@/lib/view'
-import { Bridge, ProjectDiagram } from './Diagrams'
-import { FormDemo } from './FormDemo'
+import { ChessPuzzle } from './ChessPuzzle'
+import { Details } from './Details'
 import { SiteHeader } from './SiteHeader'
-import { SocialLinks } from './SocialLinks'
 import { socials } from './socials'
+import { projectStory, work } from './story'
 import './site.css'
 
-function More({ label, children }: { label: string; children: ReactNode }) {
-  return <details className="site-more"><summary><Plus size={16} aria-hidden="true" />{label}</summary><div>{children}</div></details>
-}
-
 const List = ({ items }: { items: string[] }) => <ul className="site-list">{items.map(item => <li key={item}>{item}</li>)}</ul>
+const Tags = ({ items }: { items: string[] }) => <ul className="tags">{items.map(item => <li key={item}>{item}</li>)}</ul>
+const Picture = ({ name }: { name: string }) => <img src={`/images/${name}.webp`} alt="" width="1440" height="1080" loading="lazy" decoding="async" />
 
-function Role({ job, featured, children }: { job: Experience; featured: number[]; children?: ReactNode }) {
-  const [lead, ...points] = featured.map(index => job.description[index])
-  const rest = job.description.filter((_, index) => !featured.includes(index))
+function Job({ job }: { job: Experience }) {
+  const story = work[job.company]
   return (
-    <article className="role">
-      <RoleHeading job={job} />
-      <div>
-        <p className="role-lead">{lead}</p>
-        <div className={children ? 'role-body role-body-figure' : 'role-body'}>
-          {children}
-          <List items={points} />
+    <article className="job" data-company={job.company}>
+      <div className="job-top">
+        <header>
+          {job.logo && <img src={job.logo} alt="" width="56" height="56" />}
+          <h3><a href={job.companyUrl} target="_blank" rel="noopener noreferrer">{job.company}<ArrowUpRight size={24} aria-hidden="true" /></a></h3>
+          <p className="job-role">{job.role}, {job.duration.replace('-', 'to').replace('Present', 'now')}</p>
+          <p className="job-lead">{story?.lead ?? job.description[0]}</p>
+          <Details title={`${job.role} at ${job.company}`} className="site-more" label={<><Plus size={18} aria-hidden="true" />Everything I did at {job.company}</>}>
+            <List items={job.description} />
+            <Tags items={job.skills} />
+          </Details>
+        </header>
+        {story?.image && <Picture name={story.image} />}
+      </div>
+      {!!story?.stories.length && (
+        <div className="job-stories">
+          {story.stories.map(({ title, text }) => <section key={title}><h4>{title}</h4><p>{text}</p></section>)}
         </div>
-        <More label={`See all ${job.company} work`}>
-          <List items={rest} />
-          <p className="site-stack">{job.skills.join(', ')}</p>
-        </More>
-      </div>
+      )}
     </article>
-  )
-}
-
-function RoleHeading({ job }: { job: Experience }) {
-  return (
-    <header className="role-heading">
-      {job.logo && <img src={job.logo} alt="" width="48" height="48" />}
-      <div>
-        <h3>{job.role}</h3>
-        <a className="site-link" href={job.companyUrl} target="_blank" rel="noopener noreferrer">{job.company}<ArrowUpRight size={16} aria-hidden="true" /></a>
-        <p>{job.duration.replace('-', 'to').replace('Present', 'now')}</p>
-      </div>
-    </header>
   )
 }
 
 function ProjectCard({ project }: { project: Project }) {
-  const [first, ...rest] = project.highlights
+  const story = projectStory[project.title]
   return (
-    <article className="project">
-      <div className="project-figure"><ProjectDiagram project={project.title} /></div>
-      <div className="project-text">
-        <h3>{project.title}</h3>
-        <p>{project.description}.{project.title === 'Fall Detection System' && ` ${rest[0]}.`}</p>
-        <p className="site-stack">{project.techStack.slice(0, 5).join(', ')}</p>
-        <More label={`See how the ${project.title.split(' ').slice(-1)[0].toLowerCase()} works`}>
-          <List items={[first, ...rest]} />
-          {project.funfacts?.map(fact => <p key={fact} className="project-note">{fact.replace(/^-\s*/, '')}</p>)}
-          {project.techStack.length > 5 && <p className="site-stack">{project.techStack.join(', ')}</p>}
-        </More>
-      </div>
+    <article className="project" data-picture={story?.image}>
+      <h3>
+        <Details title={project.title} label={<>{project.title}<Plus size={22} aria-hidden="true" /></>}>
+          <p className="details-lead">{project.description}.</p>
+          {project.funfacts?.map(fact => <p key={fact} className="details-note">{fact.replace(/^-\s*/, '')}</p>)}
+          <List items={project.highlights} />
+          <Tags items={project.techStack} />
+        </Details>
+      </h3>
+      <p>{story?.text ?? project.description}</p>
+      {story && <Picture name={story.image} />}
     </article>
   )
 }
-
-const skillGroups = [
-  { label: 'Mobile', categories: ['Mobile'] },
-  { label: 'Web and language', categories: ['Frontend', 'Language'] },
-  { label: 'Backend and state', categories: ['Backend', 'State'] },
-  { label: 'Tools and testing', categories: ['Tools', 'Testing'] },
-]
 
 function CopyEmail() {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -94,13 +76,12 @@ function CopyEmail() {
       <button type="button" className="site-btn site-btn-plain" onClick={() => void copy()}>
         {state === 'copied' ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}Copy address
       </button>
-      <span className="copy-status" role="status">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Could not copy. Select the address instead.' : ''}</span>
+      <span role="status">{state === 'copied' ? 'Copied' : state === 'failed' ? `Could not copy. It is ${personalInfo.email}` : ''}</span>
     </>
   )
 }
 
 export default function PortfolioSite({ onViewChange }: { onViewChange: (view: View) => void }) {
-  const [bestBuy, affinsys, ...internships] = experiences
   const [study] = education
 
   // The phone layouts lock the page; this one scrolls.
@@ -120,89 +101,71 @@ export default function PortfolioSite({ onViewChange }: { onViewChange: (view: V
         <section className="site-hero" aria-labelledby="hero-title">
           <div className="site-wrap">
             <div className="hero-copy">
-              <p className="site-status">Available for work in {personalInfo.location}</p>
-              <h1 id="hero-title"><span>{personalInfo.name}<i>.</i></span> <span>React Native</span> <span>engineer</span></h1>
-              <p className="hero-lead">I ship features in the Best Buy app, used by millions of customers. Before that, I cut feature development time by 60% with backend-driven forms.</p>
+              <h1 id="hero-title"><span>Hi, I’m {personalInfo.name}.</span> <span>I build</span> <span>mobile apps.</span></h1>
+              <p className="hero-lead">I’m a React Native engineer in Bengaluru, working on the Best Buy app that millions of people use. Away from the keyboard it’s chess, music and travel.</p>
               <div className="site-actions">
-                <a className="site-btn site-btn-main" href="#projects" onClick={() => track('hero_projects_click')}>See projects<ArrowDown size={18} aria-hidden="true" /></a>
+                <a className="site-btn site-btn-main" href="#work" onClick={() => track('hero_projects_click')}>See my work<ArrowDown size={18} aria-hidden="true" /></a>
                 <a className="site-btn site-btn-plain" href="/resume.pdf" download="Vishal_Resume.pdf" onClick={() => track('resume_download')}>Download resume</a>
               </div>
-              <SocialLinks />
+              <p className="site-status">Available for work</p>
             </div>
-            <button type="button" className="hero-phones" onClick={() => onViewChange('phone')} aria-label="Open the interactive phone">
-              <img src="/images/phone-projects.webp" alt="" width="760" height="1300" />
-              <img src="/images/phone-overview.webp" alt="" width="760" height="1300" fetchPriority="high" />
+            <button type="button" className="hero-picture" onClick={() => onViewChange('phone')}>
+              <img src="/images/hero.webp" alt="A phone wearing headphones, beside a chess knight, a suitcase and a seedling" width="1800" height="1400" fetchPriority="high" />
+              <span>Try the phone<ArrowRight size={18} aria-hidden="true" /></span>
             </button>
           </div>
         </section>
 
-        <section id="experience" className="site-section" aria-labelledby="experience-title">
+        <section id="work" className="site-section" aria-labelledby="work-title">
           <div className="site-wrap">
-            <div className="site-heading"><h2 id="experience-title">Experience</h2><p>Mobile products, from early teams to retail at scale.</p></div>
-            <Role job={bestBuy} featured={[0, 6, 2, 4]}><Bridge /></Role>
-            <Role job={affinsys} featured={[0, 2, 3, 5, 7]} />
-            <div className="internships">
-              {internships.map(job => (
-                <article key={job.company}>
-                  <RoleHeading job={job} />
-                  <p>{job.description[0]}</p>
-                  <More label={`See all ${job.company} work`}><List items={job.description.slice(1)} /><p className="site-stack">{job.skills.join(', ')}</p></More>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="forms" className="site-section site-band" aria-labelledby="forms-title">
-          <div className="site-wrap">
-            <div className="site-heading"><h2 id="forms-title">Forms drawn from JSON</h2><p>At Affinsys I built Project Autogen, a form builder driven by the backend. It cut development time by 60% on form-heavy work. This small version shows the idea: edit the JSON and the form follows.</p></div>
-            <FormDemo />
+            <div className="site-heading"><h2 id="work-title">My work so far</h2><p>Two internships, three years of client apps, and now one very large shop.</p></div>
+            <div className="jobs">{experiences.map(job => <Job key={job.company} job={job} />)}</div>
           </div>
         </section>
 
         <section id="projects" className="site-section" aria-labelledby="projects-title">
           <div className="site-wrap">
-            <div className="site-heading"><h2 id="projects-title">Projects</h2><p>Personal projects and experiments, from a file server to a farm sensor.</p></div>
+            <div className="site-heading"><h2 id="projects-title">Side projects</h2><p>Personal projects and experiments. Open one to see how it works.</p></div>
             <div className="projects">{projects.map(project => <ProjectCard key={project.title} project={project} />)}</div>
           </div>
         </section>
 
-        <section id="about" className="site-section site-band" aria-labelledby="about-title">
+        <section id="about" className="site-section" aria-labelledby="about-title">
           <div className="site-wrap about">
             <div>
-              <h2 id="about-title">About me</h2>
-              <p className="about-lead">I build apps in React Native, Flutter, and native Android and iOS, and I have been doing it for more than three years.</p>
-              <p>Outside work: chess, music, travel, and building side projects.</p>
-              <div className="study">
-                <h3>{study.institution}</h3>
-                <p>{study.degree}, {study.duration.replace(' - ', ' to ')}</p>
-                {study.achievements?.map(result => <p key={result} className="study-result">{result.replace('10.0', '10').replace(':', '')}</p>)}
-              </div>
+              <h2 id="about-title">A bit about me</h2>
+              <p className="about-lead">I’ve been making apps for more than three years, in React Native, Flutter, and native Android and iOS. I like the kind that help a business and make people’s lives better.</p>
+              <h3>What I work with</h3>
+              <Tags items={skills.map(skill => skill.name)} />
+              <h3>Where I studied</h3>
+              <p>{study.institution}. {study.degree}, {study.duration.replace(' - ', ' to ')}, with a {study.achievements?.[0].replace(':', ' of').replace(' / 10.0', ' out of 10')}.</p>
             </div>
-            <dl className="skills">
-              {skillGroups.map(group => (
-                <div key={group.label}><dt>{group.label}</dt><dd>{skills.filter(skill => group.categories.includes(skill.category)).map(skill => skill.name).join(', ')}</dd></div>
-              ))}
-            </dl>
+            <div className="about-chess">
+              <h3>I also play chess. Your move.</h3>
+              <ChessPuzzle />
+            </div>
           </div>
         </section>
       </main>
 
-      <footer id="contact" className="site-section closing" aria-labelledby="contact-title">
+      <footer id="contact" className="closing" aria-labelledby="contact-title">
         <div className="site-wrap">
-          <div>
-            <div className="site-heading"><h2 id="contact-title">Contact</h2><p>Have a role or a project in mind? Email is the best way to reach me.</p></div>
-            <a className="closing-email" href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>{personalInfo.email}</a>
-            <div className="site-actions">
-              <a className="site-btn site-btn-main" href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>Write an email<ArrowUpRight size={18} aria-hidden="true" /></a>
-              <CopyEmail />
+          <div className="closing-top">
+            <div>
+              <h2 id="contact-title">Say hello</h2>
+              <p>Got a role, a project or a chess rematch in mind? Write to me at <a href={`mailto:${personalInfo.email}`}>{personalInfo.email}</a>.</p>
+              <div className="site-actions">
+                <a className="site-btn site-btn-main" href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>Write an email<ArrowUpRight size={18} aria-hidden="true" /></a>
+                <CopyEmail />
+              </div>
             </div>
+            <Picture name="letter" />
           </div>
           <div className="closing-links">
             <p>{personalInfo.name} Singh, {personalInfo.location}</p>
             <nav aria-label="Elsewhere">
               {socials.slice(0, 3).map(({ label, href }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={() => track('contact_click', { label })}>{label}</a>)}
-              <a href="/resume.pdf" target="_blank" rel="noopener noreferrer" onClick={() => track('resume_view')}>Resume<Download size={15} aria-hidden="true" /></a>
+              <a href="/resume.pdf" target="_blank" rel="noopener noreferrer" onClick={() => track('resume_view')}>Resume</a>
             </nav>
           </div>
         </div>
