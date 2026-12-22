@@ -1,4 +1,4 @@
-import { motion, useTransform } from 'framer-motion'
+import { easeIn, easeOut, motion, useTransform } from 'framer-motion'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { experiences, type Experience } from '@/data/portfolio-data'
 import { Details } from './Details'
@@ -27,22 +27,25 @@ function JobHeader({ job }: { job: Experience }) {
   )
 }
 
+// Slows to a stop where the act starts to hold, and eases away again when it lets go.
+const settle = { ease: [easeOut, (t: number) => t, easeIn] }
+
 // One statement and the scene that acts it out. Both hold still together while the scene plays.
 function Act({ story }: { story: Story }) {
   const still = useStill()
   const [ref, progress] = useProgress<HTMLElement>(['start end', 'end start'])
   // The act holds the screen from 0.42 to 0.58 of its way across; the scene plays as it settles and while it holds.
   const frames = useTransform(progress, [0.3, 0.6], [0, 1])
-  const textY = useTransform(progress, [0.1, 0.42, 0.62, 0.95], [120, 0, 0, -70])
+  const textY = useTransform(progress, [0.1, 0.42, 0.62, 0.95], [120, 0, 0, -70], settle)
   const textOpacity = useTransform(progress, [0.16, 0.34, 0.7, 0.86], [0, 1, 1, 0])
-  const sceneY = useTransform(progress, [0.05, 0.42, 0.62, 1], ['12%', '0%', '0%', '-14%'])
-  const sceneScale = useTransform(progress, [0.05, 0.42, 0.62, 1], [0.86, 1, 1.02, 1.08])
+  const sceneY = useTransform(progress, [0.05, 0.42, 0.62, 1], ['12%', '0%', '0%', '-14%'], settle)
+  const sceneScale = useTransform(progress, [0.05, 0.42, 0.62, 1], [0.86, 1, 1.02, 1.08], settle)
   return (
     <article ref={ref} className="act">
       <div className="act-stage">
         <motion.div className="act-text" style={still ? undefined : { y: textY, opacity: textOpacity }}><h4>{story.title}</h4><p>{story.text}</p></motion.div>
         <motion.div className="act-scene" style={still ? undefined : { y: sceneY, scale: sceneScale }}>
-          <Sequence name={story.scene} count={30} width={1040} height={832} progress={frames} still={still ? 29 : undefined} />
+          <Sequence name={story.scene} count={59} width={1040} height={832} progress={frames} still={still ? 58 : undefined} />
         </motion.div>
       </div>
     </article>

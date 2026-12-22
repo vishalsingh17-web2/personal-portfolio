@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { useMotionValueEvent, type MotionValue } from 'framer-motion'
 
-const WINDOW = 7 // decoded frames kept on each side of the current one
+const AHEAD = 12 // decoded frames kept in the direction of travel
+const BEHIND = 5
 const url = (name: string, index: number) => `/images/${name}/${String(index).padStart(2, '0')}.webp`
 
 // Plays pre-rendered Blender frames as `progress` runs from 0 to 1. Files are fetched when the canvas
 // comes near, every eighth frame first, and only the frames around the current one stay decoded.
+// The in-between frames wait for the first scroll, so they do not weigh on opening the page.
 export function Sequence({ name, count, width, height, progress, still, className }: {
   name: string; count: number; width: number; height: number; progress: MotionValue<number>; still?: number; className?: string
 }) {
@@ -24,6 +26,11 @@ export function Sequence({ name, count, width, height, progress, still, classNam
     let current = -1
     let drawn = -1
     let near = false
+    let forward = true
+    const wanted = (index: number) => {
+      const ahead = forward ? index - current : current - index
+      return ahead <= AHEAD && ahead >= -BEHIND
+    }
 
     const draw = () => {
       let best = -1
@@ -40,36 +47,42 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       decoding.add(index)
       try {
         const frame = await createImageBitmap(file)
-        if (abort.signal.aborted || !near || Math.abs(index - current) > WINDOW) frame.close()
+        if (abort.signal.aborted || !near || !wanted(index)) frame.close()
         else { frames.set(index, frame); draw() }
       } catch { /* A damaged frame is skipped; its neighbours stand in. */ }
       decoding.delete(index)
     }
     const update = () => {
       for (const [index, frame] of frames) {
-        if (near && Math.abs(index - current) <= WINDOW) continue
+        if (near && wanted(index)) continue
         frame.close()
         frames.delete(index)
       }
       if (!near) return
       draw()
-      for (let step = 0; step <= WINDOW; step++) { void decode(current + step); void decode(current - step) }
+      for (let step = 0; step <= AHEAD; step++) for (const index of [current + step, current - step]) if (wanted(index)) void decode(index)
     }
     show.current = value => {
       const next = still ?? Math.round(Math.min(1, Math.max(0, value)) * (count - 1))
       if (next === current) return
+      forward = next > current
       current = next
       update()
     }
     const load = async () => {
       const order = still !== undefined ? [still] : [current, ...[8, 4, 2, 1].flatMap(step => Array.from({ length: count }, (_, i) => i).filter(i => i % step === 0))]
       const queue = [...new Set(order)].filter(index => !files[index])
+      let scrolled = window.scrollY > 0
       const next = async (): Promise<void> => {
+        if (!scrolled && queue[0] % 2) {
+          await new Promise(resolve => window.addEventListener('scroll', resolve, { once: true, signal: abort.signal }))
+          scrolled = true
+        }
         const index = queue.shift()
         if (index === undefined) return
         try {
           const response = await fetch(url(name, index), { signal: abort.signal })
-          if (response.ok) { files[index] = await response.blob(); if (Math.abs(index - current) <= WINDOW || !frames.size) update() }
+          if (response.ok) { files[index] = await response.blob(); if (wanted(index) || !frames.size) update() }
         } catch { if (abort.signal.aborted) return }
         return next()
       }

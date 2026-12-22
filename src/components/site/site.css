@@ -148,6 +148,8 @@ html[data-view="site"] body { position: static; width: auto; height: auto; overf
   .panel-text > p { max-width: 14em; font-size: 19px; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Own layers, so scaling them does not repaint their text and pictures on every frame. */
+  .opening-phone, .act-text, .act-scene, .panel, .panel > img { will-change: transform; }
   .details[open] { animation: pop .3s cubic-bezier(.2, .8, .2, 1); }
 }
 @media (prefers-reduced-motion: reduce) {

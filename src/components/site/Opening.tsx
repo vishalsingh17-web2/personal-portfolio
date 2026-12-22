@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
+import { easeInOut, easeOut, motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import { personalInfo } from '@/data/portfolio-data'
@@ -13,16 +13,16 @@ const enter = (delay: number) => ({ initial: { opacity: 0, y: 28 }, animate: { o
 export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => void; onPhoneIntent: () => void }) {
   const still = useStill()
   const [ref, progress] = useProgress<HTMLElement>(['start start', 'end end'])
-  const turn = useTransform(progress, [0.02, 0.72], [0, 1])
-  const phoneX = useTransform(progress, [0, 0.5], ['25vw', '0vw'])
-  const phoneY = useTransform(progress, [0, 0.5], ['3vh', '1.5vh'])
-  const phoneScale = useTransform(progress, [0, 0.4, 0.8], [1.12, 1.04, 0.94])
+  const turn = useTransform(progress, [0.02, 0.72], [0, 1], { ease: easeInOut })
+  const phoneX = useTransform(progress, [0, 0.5], ['25vw', '0vw'], { ease: easeInOut })
+  const phoneY = useTransform(progress, [0, 0.5], ['3vh', '1.5vh'], { ease: easeInOut })
+  const phoneScale = useTransform(progress, [0, 0.8], [1.12, 0.94], { ease: easeInOut })
   const introX = useTransform(progress, [0, 0.3], ['0vw', '-14vw'])
   const introOpacity = useTransform(progress, [0.06, 0.24], [1, 0])
   const introEvents = useTransform(progress, value => value > 0.2 ? 'none' : 'auto')
   const introVisible = useTransform(progress, value => value > 0.24 ? 'hidden' : 'visible')
-  const leftX = useTransform(progress, [0.24, 0.62, 1], ['-52vw', '0vw', '3vw'])
-  const rightX = useTransform(progress, [0.24, 0.62, 1], ['52vw', '0vw', '-3vw'])
+  const leftX = useTransform(progress, [0.24, 0.62, 1], ['-52vw', '0vw', '3vw'], { ease: easeOut })
+  const rightX = useTransform(progress, [0.24, 0.62, 1], ['52vw', '0vw', '-3vw'], { ease: easeOut })
   const outroOpacity = useTransform(progress, [0.7, 0.82], [0, 1])
   const outroY = useTransform(progress, [0.7, 0.84], [30, 0])
   const outroVisible = useTransform(progress, value => value < 0.7 ? 'hidden' : 'visible')
@@ -59,7 +59,7 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => voi
         <motion.div className="opening-phone" style={still ? { x: '25vw' } : { x: phoneX, y: phoneY, scale: phoneScale }}>
           <motion.div style={{ x: leanX, y: leanY }}>
             <motion.div initial={{ opacity: 0, y: 90 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.3, delay: 0.1, ease }}>
-              <Sequence name="turn" count={48} width={1100} height={1400} progress={turn} still={still ? 47 : undefined} />
+              <Sequence name="turn" count={95} width={1100} height={1400} progress={turn} still={still ? 94 : undefined} />
             </motion.div>
           </motion.div>
         </motion.div>

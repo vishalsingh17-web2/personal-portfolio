@@ -5,15 +5,17 @@ import { projects, type Project } from '@/data/portfolio-data'
 import { Details } from './Details'
 import { List, Tags } from './lists'
 import { Rise } from './motion'
-import { useStill } from './scroll'
+import { useSmooth, useStill } from './scroll'
 import { projectStory } from './story'
 
 // Each picture fills the screen, moves slower than the page, and is covered by the next one.
 function Panel({ project, index, last }: { project: Project; index: number; last: boolean }) {
   const still = useStill()
   const slot = useRef<HTMLDivElement>(null)
-  const { scrollYProgress: enter } = useScroll({ target: slot, offset: ['start end', 'start start'] })
-  const { scrollYProgress: leave } = useScroll({ target: slot, offset: ['start start', 'end start'] })
+  const { scrollYProgress: entering } = useScroll({ target: slot, offset: ['start end', 'start start'] })
+  const { scrollYProgress: leaving } = useScroll({ target: slot, offset: ['start start', 'end start'] })
+  const enter = useSmooth(entering)
+  const leave = useSmooth(leaving)
   const imageY = useTransform(enter, [0, 1], ['-16%', '0%'])
   const imageScale = useTransform(enter, [0, 1], [1.18, 1.02])
   const textY = useTransform(enter, [0.35, 1], [140, 0])

@@ -1,7 +1,7 @@
 """Renders the desktop page's pictures and scroll sequences from blender/device.blend.
 
 Run from the repository root, after build_device.py:
-  Blender --background --python blender/build_scenes.py -- [--only name,name] [--draft out_dir] [--steps n]
+  Blender --background --python blender/build_scenes.py -- [--only name,name] [--draft out_dir] [--steps n] [--missing]
 
 Everything is in Blender space: x right, y away from the camera, z up. Every scene is lit like a
 product photograph: white softboxes, real materials, and nothing that glows. Project stills stand on
@@ -23,6 +23,7 @@ option = lambda name: argv[argv.index(name) + 1] if name in argv else None
 only = (option('--only') or '').split(',') if option('--only') else None
 draft = option('--draft')
 steps = int(option('--steps') or 0)
+missing = '--missing' in argv
 OUT = draft or os.path.join(ROOT, 'public/images')
 os.makedirs(OUT, exist_ok=True)
 rad = math.radians
@@ -898,15 +899,17 @@ def sequence(build, count):
     folder = os.path.join(OUT, build.__name__)
     os.makedirs(folder, exist_ok=True)
     for i in range(steps or count):
+        if missing and os.path.exists(os.path.join(folder, f'{i:02d}.webp')):
+            continue
         clear()
         build(i / ((steps or count) - 1))
         render(os.path.join(folder, f'{i:02d}.webp'), True, 24)
 
 
 jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, fall, farm, chat, chess)}
-jobs['turn'] = lambda: sequence(turn, 48)
+jobs['turn'] = lambda: sequence(turn, 95)
 for act in (calendar, session, saved, faster, flagged, together, forms, payment, release, locked):
-    jobs[act.__name__] = lambda f=act: sequence(f, 30)
+    jobs[act.__name__] = lambda f=act: sequence(f, 59)
 for name, job in jobs.items():
     if not only or name in only:
         job()
