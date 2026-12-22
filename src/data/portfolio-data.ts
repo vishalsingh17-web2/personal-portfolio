@@ -68,7 +68,8 @@ export const experiences: Experience[] = [
     nativeBridge: true,
     contributionGroups: [
       { title: 'Sessions and data', indices: [2, 3, 4] },
-      { title: 'Native code and teamwork', indices: [6, 7, 8, 9, 5, 10] },
+      { title: 'Native code and features', indices: [6, 7, 8, 9, 10] },
+      { title: 'Performance and working across teams', indices: [11, 12, 13, 5] },
     ],
     description: [
       'Ship features in a large Nx monorepo powering a React Native retail app used by millions of Best Buy customers.',
@@ -82,6 +83,9 @@ export const experiences: Experience[] = [
       'Built reminder scheduling flows that push event notifications into the device calendar with native bridge support on both platforms.',
       'Implemented custom native modules for cross-platform communication between React Native and iOS/Android codebases.',
       'Maintain mobile features in a production React Native app at Best Buy scale, with quality and edge-case handling expected for millions of users.',
+      'Worked on performance improvements in the app.',
+      'Highlighted problems and conveyed them to the teams involved.',
+      'Adapted to working across different teams.',
     ],
     duration: 'Sept 2025 - Present',
     skills: [

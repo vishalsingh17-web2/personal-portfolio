@@ -3,9 +3,10 @@
 Run from the repository root, after build_device.py:
   Blender --background --python blender/build_scenes.py -- [--only name,name] [--draft out_dir] [--steps n]
 
-Everything is in Blender space: x right, y away from the camera, z up. Every scene shares one
-light: a warm dusk strip behind on the right and a cool one on the left, against near black.
-Stills are full pictures. Sequences are transparent frames that the page plays as it scrolls.
+Everything is in Blender space: x right, y away from the camera, z up. Every scene is lit like a
+product photograph: white softboxes, real materials, and nothing that glows. Project stills stand on
+coloured paper. Sequences are transparent frames that the page plays as it scrolls; each work
+sequence acts out one statement in src/components/site/story.ts.
 """
 import math
 import os
@@ -13,6 +14,7 @@ import random
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -50,43 +52,23 @@ scene.camera = camera
 scene.render.engine = 'CYCLES'
 scene.cycles.use_denoising = scene.cycles.denoising_use_gpu = True
 scene.render.use_persistent_data = True
-scene.cycles.film_transparent_glass = True
 scene.view_settings.view_transform = 'AgX'
-scene.view_settings.look = 'AgX - Medium High Contrast'
+scene.view_settings.look = 'AgX - Punchy'
+scene.view_settings.exposure = 0.75
 prefs = bpy.context.preferences.addons['cycles'].preferences
 try:
     prefs.compute_device_type = 'METAL'
     prefs.get_devices()
     for d in prefs.devices:
-        d.use = True
+        d.use = d.type != 'CPU'
     scene.cycles.device = 'GPU'
 except Exception as error:
     print('GPU rendering unavailable:', error)
 
-# The sky: a dusk glow on the horizon that fades to the page's own near black.
-tree = scene.world.node_tree
-sky = tree.nodes['Background']
-sky.inputs['Strength'].default_value = 1
-where, split = tree.nodes.new('ShaderNodeTexCoord'), tree.nodes.new('ShaderNodeSeparateXYZ')
-glow = tree.nodes.new('ShaderNodeValToRGB')
-tree.links.new(where.outputs['Generated'], split.inputs[0])
-above = tree.nodes.new('ShaderNodeMath')
-above.operation = 'ABSOLUTE'
-tree.links.new(split.outputs['Z'], above.inputs[0])
-tree.links.new(above.outputs[0], glow.inputs['Fac'])
-tree.links.new(glow.outputs['Color'], sky.inputs['Color'])
-NIGHT = (0.0009, 0.0021, 0.0060)
-glow.color_ramp.interpolation = 'EASE'
-glow.color_ramp.elements.new(0.055)
-glow.color_ramp.elements[2].position = 0.21
-
-
-def horizon(color, strength=1.0):
-    for element, amount in zip(glow.color_ramp.elements, (strength, strength * 0.3, 0)):
-        element.color = tuple(n + c * amount for n, c in zip(NIGHT, color)) + (1,)
-
-
-WARM, COOL, PLAIN = (1.0, 0.42, 0.16), (0.16, 0.42, 1.0), (1.0, 0.93, 0.86)
+# Even, colourless light from everywhere; the softboxes do the rest.
+sky = scene.world.node_tree.nodes['Background']
+sky.inputs['Color'].default_value = (1, 0.98, 0.95, 1)
+KEY, FILL = (1.0, 0.965, 0.91), (0.93, 0.97, 1.0)
 
 
 def linear(hex_color):
@@ -120,34 +102,40 @@ def material(name, hex_color, roughness=0.4, metallic=0.0, emit=0.0, grain=0.0, 
     return m
 
 
-FLOOR = material('floor', '0b0d12', 0.34, grain=0.12, scale=9)
-ALUMINIUM = material('aluminium', '8d9299', 0.34, 1, grain=0.05, scale=240)
-GRAPHITE = material('graphite', '2b2e34', 0.38, 1, grain=0.05, scale=240)
-GOLD = material('gold', 'd9a441', 0.24, 1, grain=0.08, scale=30)
-SILVER = material('silver', 'b9bcc2', 0.22, 1, grain=0.08, scale=30)
-RUBBER = material('rubber', '0c0d10', 0.55)
-EBONY = material('ebony', '0b0a0a', 0.2, grain=0.04, scale=40, Coat_Weight=0.6)
-IVORY = material('ivory', 'd8c7a6', 0.3, grain=0.04, scale=40, Coat_Weight=0.4)
-SOIL = material('soil', '1d120b', 0.95, grain=1.0, scale=26)
-LEAF = material('leaf', '2f7a2c', 0.4, grain=0.25, scale=14, Subsurface_Weight=0.2, Subsurface_Scale=0.06)
-BOARD = material('board', '0a1f1a', 0.35, Coat_Weight=0.5)
-GLASS = material('glass', '7fb0ff', 0.28, Transmission_Weight=0.82, IOR=1.35)
-GLOW_BLUE = material('glow blue', '1f7dff', emit=2.2)
-GLOW_WARM = material('glow warm', 'ff5a1c', emit=1.25)
-WALLPAPER = material('wallpaper', '000000', 0.3)
-GLOW_WHITE = material('glow white', 'dfe9ff', emit=1.3)
+def wood(name, pale, dark, roughness=0.42, grain=(0.5, 9, 9)):
+    """Straight grain that runs along x, or along z for turned pieces."""
+    m = material(name, pale, roughness, Coat_Weight=0.15, Coat_Roughness=0.35)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    where, stretch, noise, ramp = (nodes.new(f'ShaderNode{n}') for n in ('TexCoord', 'Mapping', 'TexNoise', 'ValToRGB'))
+    stretch.inputs['Scale'].default_value = grain
+    noise.inputs['Scale'].default_value, noise.inputs['Detail'].default_value, noise.inputs['Distortion'].default_value = 1.6, 9, 0.5
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = linear(dark), linear(pale)
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.34, 0.62
+    links.new(where.outputs['Object'], stretch.inputs['Vector'])
+    links.new(stretch.outputs['Vector'], noise.inputs['Vector'])
+    links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
+    links.new(ramp.outputs['Color'], nodes['Principled BSDF'].inputs['Base Color'])
+    return m
 
-# The phone's own dusk, for the work sequences.
-tree = WALLPAPER.node_tree
-place_, fade = tree.nodes.new('ShaderNodeTexCoord'), tree.nodes.new('ShaderNodeValToRGB')
-axis = tree.nodes.new('ShaderNodeSeparateXYZ')
-tree.links.new(place_.outputs['Generated'], axis.inputs[0])
-tree.links.new(axis.outputs['Y'], fade.inputs['Fac'])
-tree.links.new(fade.outputs['Color'], tree.nodes['Principled BSDF'].inputs['Emission Color'])
-tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1
-fade.color_ramp.elements[0].color, fade.color_ramp.elements[1].color = (0.20, 0.035, 0.008, 1), (0.002, 0.006, 0.022, 1)
-fade.color_ramp.elements[1].position = 0.75
-fade.color_ramp.elements.new(0.32).color = (0.030, 0.014, 0.030, 1)
+
+BOXWOOD = wood('boxwood', 'd3a768', 'b07f42')
+TURNED = wood('turned wood', 'd3a768', 'bd8d50', grain=(5, 5, 0.6))
+WALNUT = wood('walnut', '6b452c', '43291a')
+EBONY = material('ebony', '14110f', 0.24, grain=0.04, scale=40, Coat_Weight=0.5)
+IVORY = material('ivory', 'dcc8a0', 0.3, grain=0.04, scale=40, Coat_Weight=0.4)
+CARD = material('card', 'efe6d0', 0.72, grain=0.05, scale=90)
+MARIGOLD = material('marigold', 'eda51f', 0.38, grain=0.03, scale=60, Coat_Weight=0.25)
+RED = material('red', 'c8321f', 0.4, grain=0.03, scale=60, Coat_Weight=0.25)
+INK = material('ink', '17211c', 0.6)
+STEEL = material('steel', 'b4b7ba', 0.26, 1, grain=0.05, scale=200)
+GRAPHITE = material('graphite', '35373a', 0.4, 0.9, grain=0.05, scale=200)
+BRASS = material('brass', 'c99a45', 0.24, 1, grain=0.06, scale=30)
+RUBBER = material('rubber', '131313', 0.55)
+CLAY = material('clay', 'a4532f', 0.8, grain=0.25, scale=30)
+SOIL = material('soil', '2a1a10', 0.95, grain=1.0, scale=26)
+LEAF = material('leaf', '3f8a34', 0.42, grain=0.2, scale=14, Subsurface_Weight=0.2, Subsurface_Scale=0.06)
+BOARD = material('board', '123c2f', 0.35, Coat_Weight=0.5)
+LAMP = material('lamp', 'ffb52e', emit=3)
 
 made = []
 
@@ -207,27 +195,33 @@ def pose(at, x=0, y=0, z=0):
 
 
 
-
-
-
-def light(at, w, h, watts, color=PLAIN, target=(0, 0, 1)):
+def light(at, w, h, watts, color=KEY, target=(0, 0, 1)):
     data = bpy.data.lights.new('light', 'AREA')
     data.shape, data.size, data.size_y, data.energy, data.color = 'RECTANGLE', w, h, watts, color
     obj = keep(bpy.data.objects.new('light', data))
     obj.location = at
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat('-Z', 'Y').to_euler()
-    obj.visible_camera = obj.visible_transmission = False
+    obj.visible_camera = False
 
 
-def dusk(target=(0, 0, 1), power=1.0, sky_color=(0.36, 0.075, 0.022)):
-    horizon(sky_color)
-    light((5.5, 6.5, 4.5), 1.6, 8, 1500 * power, WARM, target)
-    light((-6.5, 3.5, 4), 1.2, 7, 700 * power, COOL, target)
-    light((-2, -5, 9), 5, 3, 420 * power, PLAIN, target)
+def studio(target=(0, 0, 1), power=1.0, ambient=0.22):
+    """A large key from the upper left, a weak fill, and a strip behind that draws the edges."""
+    sky.inputs['Strength'].default_value = ambient
+    light((-6.5, -3.5, 9), 4.5, 4.5, 1500 * power, KEY, target)
+    light((8, -6, 5), 5, 5, 190 * power, FILL, target)
+    light((4, 7.5, 6.5), 7, 1.2, 620 * power, FILL, target)
 
 
-def floor():
-    mesh_from(bpy.ops.mesh.primitive_plane_add, FLOOR, 'floor', size=4000)
+def paper(hex_color, back=7.0):
+    """A sheet of coloured paper that curves up behind the subject."""
+    radius, profile = 5.0, [(-60, 0)]
+    profile += [(back + radius * math.sin(rad(a)), radius - radius * math.cos(rad(a))) for a in range(0, 91, 3)] + [(back + radius, 60)]
+    mesh = bpy.data.meshes.new('paper')
+    mesh.from_pydata([(x, y, z) for y, z in profile for x in (-90, 90)], [], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(profile) - 1)])
+    mesh.materials.append(material('paper', hex_color, 0.95, grain=0.03, scale=300))
+    for p in mesh.polygons:
+        p.use_smooth = True
+    return keep(bpy.data.objects.new('paper', mesh))
 
 
 def view(at, target, lens, size, focus=None, fstop=2.8, shift=0.0):
@@ -306,98 +300,132 @@ ease = lambda t: (lambda c: c * c * (3 - 2 * c))(max(0.0, min(1.0, t)))
 span = lambda t, a, b: ease((t - a) / (b - a))
 mix = lambda a, b, t: a + (b - a) * t
 
+def letters(text, size, mat, matrix, align='CENTER'):
+    """Flat lettering in Blender's own font. It reads along x and faces up until `matrix` turns it."""
+    curve = bpy.data.curves.new('letters', 'FONT')
+    curve.body, curve.size, curve.align_x, curve.align_y = text, size, align, 'CENTER'
+    curve.extrude = 0.004
+    curve.materials.append(mat)
+    obj = keep(bpy.data.objects.new('letters', curve))
+    obj.matrix_world = matrix
+    return obj
+
+
+def prism(points, depth, mat, bevel=0.02):
+    """Extrudes a flat outline upwards from z = 0."""
+    n = len(points)
+    mesh = bpy.data.meshes.new('prism')
+    mesh.from_pydata([(x, y, z) for z in (0, depth) for x, y in points], [],
+                     [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
+    mesh.materials.append(mat)
+    obj = keep(bpy.data.objects.new('prism', mesh))
+    if bevel:
+        soften(obj, bevel, 3)
+    for p in mesh.polygons:
+        p.use_smooth = False
+    return obj
+
+
+def ball(radius, at, mat, stretch=(1, 1, 1)):
+    obj = mesh_from(bpy.ops.mesh.primitive_uv_sphere_add, mat, 'ball', radius=radius, location=at, segments=48, ring_count=24)
+    obj.scale = stretch
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return obj
+
+
+def between(a, b, profile, mat):
+    """A turned piece that runs from a to b. The profile gives (radius, share of the length)."""
+    a, b = Vector(a), Vector(b)
+    length = (b - a).length
+    obj = turned([(r, t * length) for r, t in profile], (0, 0, 0), mat, 1)
+    obj.matrix_world = Matrix.Translation(a) @ (b - a).to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    return obj
+
+
 WIDE = (2000, 1250)
+STAND = Matrix.Rotation(rad(90), 4, 'X')  # turns something flat to face the camera
 
 
 # Stills: the subject stands on the right, the words go on the left.
 
 def storage():
-    """Drives stacked on a phone: the first server was a spare Android."""
-    screen(None)
-    floor()
-    dusk((0, 0, 0.8), 1.5, (0.05, 0.10, 0.30))
-    turn = 28
-    device(spin(turn, 'Z') @ move(0, 0, 0.17) @ spin(-90, 'X'))
-    start = len(made)
-    for i, mat in enumerate((GRAPHITE, ALUMINIUM, GRAPHITE, ALUMINIUM)):
-        z = 0.62 + i * 0.5
-        slab((2.1, 3.0, 0.4), (0, 0, z), mat, 0.2, 0.05)
-        slab((2.12, 3.02, 0.02), (0, 0, z), RUBBER, 0.2, 0.004)
-        slab((0.3, 0.04, 0.035), (-.72, -1.49, z + 0.1), GLOW_BLUE if i % 2 else GLOW_WARM, 0.015, 0.005)
-        for x in (0.45, 0.72):
-            slab((0.18, 0.04, 0.07), (x, -1.49, z - 0.1), RUBBER, 0.015, 0.005)
-    place(start, spin(turn, 'Z'))
-    tube([(1.3, -1.0, 0.95), (1.9, -1.9, 0.9), (2.4, -2.4, 0.06), (4.5, -3.0, 0.06), (9, -1.5, 0.06)], 0.05, RUBBER)
-    view((-1.6, -13, 4.4), (0, 0, 1.15), 58, WIDE, focus=(-.4, -1.4, 1.2), fstop=1.4, shift=-0.17)
+    """A stack of drives."""
+    paper('d8cdb4')
+    studio((0, 0, 1), 1.0)
+    for i, mat in enumerate((GRAPHITE, STEEL, GRAPHITE, STEEL, GRAPHITE)):
+        start = len(made)
+        z = 0.27 + i * 0.5
+        slab((2.3, 3.2, 0.42), (0, 0, z), mat, 0.2, 0.05)
+        slab((2.32, 3.22, 0.02), (0, 0, z), RUBBER, 0.2, 0.004)
+        slab((0.26, 0.04, 0.035), (-.8, -1.59, z + 0.09), LAMP, 0.015, 0.005)
+        for x in (0.55, 0.82):
+            slab((0.18, 0.04, 0.07), (x, -1.59, z - 0.1), RUBBER, 0.015, 0.005)
+        place(start, spin(30 + (0, 3, -2, 4, -5)[i], 'Z'))
+    tube([(1.5, -1.0, 0.62), (2.1, -1.9, 0.6), (2.6, -2.3, 0.06), (4.6, -2.9, 0.06), (9, -1.5, 0.06)], 0.05, RUBBER)
+    view((-1.6, -13, 4.4), (0, 0, 1.2), 56, WIDE, focus=(-.4, -1.4, 1.2), fstop=2, shift=-0.17)
+
+
+def coin_mesh(mat):
+    mesh = bpy.data.meshes.new('coin')
+    n = 360
+    ring = lambda r, z, notch=0.0: [((r - (notch if i % 3 == 0 else 0)) * math.cos(math.tau * i / n), (r - (notch if i % 3 == 0 else 0)) * math.sin(math.tau * i / n), z) for i in range(n)]
+    rings = [ring(0.56, -.075), ring(0.58, -.1), ring(0.66, -.1), ring(0.68, -.08, .012), ring(0.68, .08, .012), ring(0.66, .1), ring(0.58, .1), ring(0.56, .075)]
+    faces = [(a * n + i, a * n + (i + 1) % n, (a + 1) * n + (i + 1) % n, (a + 1) * n + i) for a in range(len(rings) - 1) for i in range(n)]
+    faces += [tuple(range(n))[::-1], tuple((len(rings) - 1) * n + i for i in range(n))]
+    mesh.from_pydata([v for r in rings for v in r], [], faces)
+    mesh.materials.append(mat)
+    return mesh
 
 
 def finance():
     """Coins stacked into a rising chart."""
-    screen(None)
-    floor()
-    dusk((0, 0, 0.8), 1.5, (0.17, 0.034, 0.010))
+    paper('1f5a45')
+    studio((0, 0, 1), 1.05)
     random.seed(4)
-    mesh = bpy.data.meshes.new('coin')
-    n, teeth = 360, 120
-    ring = lambda r, z, notch=0.0: [((r - (notch if (i // (n // teeth)) % 1 == 0 and i % 3 == 0 else 0)) * math.cos(math.tau * i / n),
-                                    (r - (notch if i % 3 == 0 else 0)) * math.sin(math.tau * i / n), z) for i in range(n)]
-    rings = [ring(0.56, -.075), ring(0.58, -.1), ring(0.66, -.1), ring(0.68, -.08, .012), ring(0.68, .08, .012), ring(0.66, .1), ring(0.58, .1), ring(0.56, .075)]
-    verts = [v for r in rings for v in r]
-    faces = [(a * n + i, a * n + (i + 1) % n, (a + 1) * n + (i + 1) % n, (a + 1) * n + i) for a in range(len(rings) - 1) for i in range(n)]
-    faces += [tuple(range(n))[::-1], tuple((len(rings) - 1) * n + i for i in range(n))]
-    mesh.from_pydata(verts, [], faces)
-    mesh.materials.append(GOLD)
-    silver = mesh.copy()
-    silver.materials[0] = SILVER
-    for i, count in enumerate((3, 5, 4, 9, 13)):
+    brass, steel = coin_mesh(BRASS), coin_mesh(STEEL)
+    for i, count in enumerate((2, 5, 4, 8, 12)):
         for c in range(count):
-            coin = keep(bpy.data.objects.new('coin', silver if i in (1, 3) else mesh))
-            coin.location = ((i - 2) * 1.5 + random.uniform(-.045, .045), (i - 2) * 0.5 + random.uniform(-.045, .045), 0.1 + c * 0.204)
+            coin = keep(bpy.data.objects.new('coin', steel if i in (1, 3) else brass))
+            coin.location = ((i - 2) * 1.42 + random.uniform(-.045, .045), (i - 2) * 0.5 + random.uniform(-.045, .045), 0.1 + c * 0.204)
             coin.rotation_euler = (0, 0, random.uniform(0, 6))
-    coin = keep(bpy.data.objects.new('coin', mesh))
-    coin.matrix_world = move(-1.3, -2.1, 0.66) @ spin(35, 'Z') @ spin(82, 'X')
-    view((-3.6, -10.5, 3.0), (0.2, 0, 1.15), 41, WIDE, focus=(0.9, 0, 1.4), fstop=1.2, shift=-0.235)
+    view((-3.6, -10.5, 3.6), (0.2, 0, 1.05), 39, WIDE, focus=(0.9, 0, 1.0), fstop=2, shift=-0.23)
 
 
 def farm():
     """A seedling and the sensor that reads its soil."""
-    screen(None)
-    horizon((0.42, 0.11, 0.028))
-    light((4.5, 6, 3.6), 2.5, 4, 900, (1.0, 0.66, 0.38), (0, 0, 1.4))
-    light((-6, 2.5, 4), 1.2, 6, 520, COOL, (0, 0, 1.2))
-    light((-1.5, -5, 7), 4, 3, 700, PLAIN, (0, 0, 1))
-    ground = mesh_from(bpy.ops.mesh.primitive_grid_add, SOIL, 'soil', x_subdivisions=620, y_subdivisions=620, size=26)
-    for size, strength in ((1.6, 0.45), (0.34, 0.3), (0.12, 0.16)):
-        tex = bpy.data.textures.new('clods', 'CLOUDS')
-        tex.noise_scale, tex.noise_depth = size, 3
-        bump = ground.modifiers.new('clods', 'DISPLACE')
-        bump.texture, bump.strength, bump.texture_coords, bump.mid_level = tex, strength, 'GLOBAL', 0.6
-    for p in ground.data.polygons:
-        p.use_smooth = True
-    random.seed(8)
-    for _ in range(140):
-        r = random.uniform(.03, .13)
-        stone = mesh_from(bpy.ops.mesh.primitive_ico_sphere_add, SOIL, 'crumb', subdivisions=2, radius=r,
-                          location=(random.uniform(-5, 6), random.uniform(-4, 4), random.uniform(0, .07)))
-        stone.scale = [random.uniform(.6, 1.2) for _ in range(3)]
-    tube([(0, 0, -.2), (-.06, 0, .7), (.05, 0, 1.4), (.02, 0, 2.1)], 0.05, LEAF)
-    leaf((.02, 0, 2.05), -14, 1.55, 0.62)
-    leaf((.02, 0, 2.05), 168, 1.4, 0.8)
-    leaf((.03, 0, 1.5), 62, 0.95, 0.95)
-    leaf((.03, 0, 1.42), 236, 0.95, 0.85)
+    paper('d9a441')
+    studio((0, 0, 1.6), 1.0)
+    turned([(0, 0), (1.0, 0), (1.0, 0), (1.05, .06), (1.3, 1.35), (1.3, 1.35), (1.45, 1.35), (1.45, 1.35), (1.5, 1.72), (1.5, 1.72), (1.36, 1.74), (1.3, 1.5), (0, 1.5)], (0, 0, 0), CLAY, 2)
+    ground = mesh_from(bpy.ops.mesh.primitive_circle_add, SOIL, 'soil', radius=1.32, vertices=96, fill_type='TRIFAN', location=(0, 0, 1.58))
+    sub = ground.modifiers.new('fine', 'SUBSURF')
+    sub.subdivision_type, sub.levels, sub.render_levels = 'SIMPLE', 5, 6
+    tex = bpy.data.textures.new('clods', 'CLOUDS')
+    tex.noise_scale, tex.noise_depth = 0.16, 3
+    bump = ground.modifiers.new('clods', 'DISPLACE')
+    bump.texture, bump.strength, bump.texture_coords = tex, 0.2, 'GLOBAL'
+    tube([(-.2, 0, 1.5), (-.26, 0, 2.3), (-.15, 0, 3.0), (-.18, 0, 3.7)], 0.05, LEAF)
+    leaf((-.18, 0, 3.65), -14, 1.55, 0.62)
+    leaf((-.18, 0, 3.65), 168, 1.4, 0.8)
+    leaf((-.16, 0, 3.05), 62, 0.95, 0.95)
+    leaf((-.16, 0, 2.95), 236, 0.95, 0.85)
     start = len(made)
-    panel(0.78, 1.0, 0.05, (0, 0, 1.75), BOARD, 0.05, 0.01)
-    for x in (-.2, .2):
-        panel(0.2, 1.7, 0.05, (x, 0, 0.45), BOARD, 0.06, 0.01)
-        panel(0.11, 1.5, 0.056, (x, 0, 0.5), GOLD, 0.04, 0.005)
-    panel(0.26, 0.22, 0.09, (-.12, -.03, 1.72), RUBBER, 0.02, 0.01)
-    for i in range(4):
-        panel(0.05, 0.1, 0.07, (-.21 + i * .14, -.02, 2.14), GOLD, 0.01, 0.005)
-    panel(0.05, 0.05, 0.07, (.24, -.03, 1.62), GLOW_BLUE, 0.01, 0.005)
-    place(start, move(1.75, .2, -.1) @ spin(16, 'Z') @ spin(6, 'Y'))
-    for i, mat in enumerate((RUBBER, RUBBER, RUBBER)):
-        tube([(1.75 + i * .1, .2, 2.0), (1.85 + i * .1, .2, 2.75), (3.0, .5 + i * .1, 2.7), (3.8, 1.0 + i * .1, .5), (7, 2.2, .15)], 0.028, mat)
-    view((-1.5, -10.5, 2.5), (0.5, 0, 1.45), 54, WIDE, focus=(0.1, -.2, 1.9), fstop=1.0, shift=-0.15)
+    panel(0.62, 0.8, 0.05, (0, 0, 1.4), BOARD, 0.05, 0.01)
+    for x in (-.16, .16):
+        panel(0.16, 1.4, 0.05, (x, 0, 0.35), BOARD, 0.05, 0.01)
+        panel(0.09, 1.2, 0.056, (x, 0, 0.4), BRASS, 0.03, 0.005)
+    panel(0.2, 0.18, 0.09, (-.1, -.03, 1.38), RUBBER, 0.02, 0.01)
+    panel(0.05, 0.05, 0.07, (.2, -.03, 1.3), LAMP, 0.01, 0.005)
+    place(start, move(.72, -.45, 1.0) @ spin(12, 'Z') @ spin(7, 'Y'))
+    slab((1.5, .8, .07), (3.1, -1.0, .06), BOARD, .06, .01)
+    slab((.5, .5, .08), (3.0, -1.0, .13), STEEL, .03, .01)
+    slab((.05, .05, .05), (3.6, -1.2, .12), LAMP, .01, .005)
+    for i in range(12):
+        for y in (-1.34, -.66):
+            slab((.05, .05, .1), (2.46 + i * .115, y, .12), BRASS, .01, .004)
+    for i, mat in enumerate((RED, RUBBER, CARD)):
+        tube([(.8 + i * .08, -.45, 2.72), (1.0 + i * .09, -.45, 3.2), (1.9 + i * .08, -.7, 2.9), (2.2 + i * .06, -1.0, 1.0), (2.46 + i * .115, -.9, .5), (2.46 + i * .115, -.66, .15)], 0.026, mat)
+    view((-2.0, -13, 4.6), (0.75, 0, 2.05), 49, WIDE, focus=(0, -.4, 2.4), fstop=2, shift=-0.15)
 
 
 def leaf(at, yaw, length, lift):
@@ -421,46 +449,86 @@ def leaf(at, yaw, length, lift):
 
 
 def chat():
-    """Three messages in one thread, cut from glass."""
-    screen(None)
-    floor()
-    dusk((0, 0, 2), 1.3, (0.035, 0.055, 0.20))
-
-    def bubble(w, at, tint, lines):
-        panel(w, 1.15, 0.24, at, GLASS, 0.56, 0.06)
-        for i, length in enumerate(lines):
-            panel(length, 0.1, 0.03, (at[0] - w / 2 + 0.5 + length / 2, at[1] - 0.14, at[2] + 0.17 - i * 0.32), tint, 0.045, 0.01)
-
-    bubble(3.7, (-0.7, 1.0, 3.45), GLOW_WHITE, (2.5, 1.7))
-    bubble(3.2, (0.9, 0.1, 2.05), GLOW_WARM, (2.1, 1.3))
-    bubble(2.4, (-0.55, -0.8, 0.72), GLOW_BLUE, (1.3,))
-    view((-3.0, -11, 2.3), (0, 0, 2.05), 44, WIDE, focus=(0.9, -.1, 2.05), fstop=1.4, shift=-0.2)
+    """Three tin cans on one string: a group chat."""
+    paper('2b4a5a')
+    studio((0, 0, .8), 1.05)
+    knot = Vector((0.1, -.1, .75))
+    for x, y, yaw, band in ((-1.6, -1.1, 205, CARD), (2.5, -.9, -28, MARIGOLD), (.7, 2.6, 78, RED)):
+        start = len(made)
+        ribs = [(.8 + (.018 if i % 2 else 0), .12 + i * .05) for i in range(5)] + [(.8 + (.018 if i % 2 else 0), 1.68 + i * .05) for i in range(5)]
+        turned([(0, .06), (.74, .06), (.74, .06), (.76, 0), (.82, 0), (.82, .06), (.8, .1)] + ribs + [(.8, 1.94), (.83, 1.98), (.83, 2.02), (.78, 2.02), (.77, 1.98), (.77, .1), (0, .1)], (0, 0, 0), STEEL, 1)
+        turned([(.812, .42), (.812, .42), (.812, 1.6), (.812, 1.6)], (0, 0, 0), band, 0)
+        place(start, move(x, y, .83) @ spin(yaw, 'Z') @ spin(90, 'Y'))
+        away = Vector((x, y, .83))
+        tube([away + (knot - away).normalized() * -.1, away.lerp(knot, .5) - Vector((0, 0, .1)), knot], .025, IVORY)
+    ball(.075, knot, IVORY)
+    view((-2.4, -12.5, 6.2), (0.75, 0, .7), 35, WIDE, focus=(0, -.8, .9), fstop=2.4, shift=-0.2)
 
 
 def fall():
-    """One phone photographed eight times as it falls."""
-    screen('overview')
-    dusk((0, 0, 3), 2.2, (0.05, 0.010, 0.006))
-    light((-1, -7, 4), 4, 5, 420, PLAIN, (0, 0, 3))
-    t = fall.step / 7
-    device(move(mix(-3.0, 1.9, t), 0.0, 5.0 - 3.9 * t * t) @ spin(mix(-6, 96, t ** 1.4), 'Y') @ spin(mix(-34, 24, t), 'Z') @ Matrix.Scale(0.62, 4))
-    view((0, -17, 3.4), (0, 0, 3.0), 48, WIDE, shift=-0.17)
+    """A fall in four stages, acted out by jointed wooden figures."""
+    paper('a63a26')
+    studio((0, 0, 1.4), 1.1)
+    # Angles run clockwise from straight up: lean, head, then (upper, lower) for two legs and two arms.
+    stages = [(-3.3, 3, 0, (162, 176), (198, 214), (204, 188), (156, 132)),
+              (-1.4, 27, 34, (168, 214), (214, 236), (112, 84), (138, 104)),
+              (0.9, 60, 48, (222, 246), (244, 274), (100, 78), (124, 92)),
+              (3.8, 89, 78, (268, 270), (272, 306), (82, 70), (108, 88))]
+    for x, *angles in stages:
+        figure(x, *angles)
+    view((.2, -17, 4.2), (1.2, 0, 1.3), 39, WIDE, focus=(0.6, -.4, 1.4), fstop=2.8, shift=-0.17)
+
+
+def figure(x, lean, head, leg, leg2, arm, arm2):
+    start = len(made)
+    way = lambda a: Vector((math.sin(rad(a)), 0, math.cos(rad(a))))
+    limb = [(.0, 0), (.09, .03), (.12, .2), (.105, .55), (.075, .93), (0, 1)]
+    hip = Vector((0, 0, 0))
+    waist, chest = hip + way(lean) * .32, hip + way(lean) * 1.12
+    between(hip - way(lean) * .22, waist, [(0, 0), (.2, .06), (.29, .45), (.25, .85), (0, 1)], TURNED)
+    ball(.15, waist, TURNED)
+    between(waist + way(lean) * .04, chest + way(lean) * .1, [(0, 0), (.19, .05), (.27, .4), (.33, .75), (.24, .95), (0, 1)], TURNED)
+    ball(.095, chest + way(lean) * .17, TURNED)
+    neck = chest + way(lean) * .2
+    between(neck, neck + way(head) * .56, [(0, 0), (.12, .06), (.19, .4), (.215, .68), (.13, .95), (0, 1)], TURNED)
+    side = Vector((0, .19, 0))
+    for sign, (upper, lower) in ((-1, leg), (1, leg2)):
+        a = hip + side * sign * .8 - way(lean) * .12
+        b = a + way(upper) * .82
+        c = b + way(lower) * .8
+        for p, r in ((a, .12), (b, .105), (c, .08)):
+            ball(r, p, TURNED)
+        between(a, b, [(r * 1.25, t) for r, t in limb], TURNED)
+        between(b, c, limb, TURNED)
+        toe = way(lower - 82)
+        between(c - toe * .08 + way(lower) * .07, c + toe * .34 + way(lower) * .09, [(0, 0), (.09, .1), (.095, .5), (.06, .92), (0, 1)], TURNED)
+    for sign, (upper, lower) in ((-1, arm), (1, arm2)):
+        a = chest + side * sign * 1.95 - way(lean) * .04
+        b = a + way(upper) * .6
+        c = b + way(lower) * .56
+        for p, r in ((a, .11), (b, .085), (c, .065)):
+            ball(r, p, TURNED)
+        between(a, b, limb, TURNED)
+        between(b, c, [(r * .82, t) for r, t in limb], TURNED)
+        between(c, c + way(lower) * .27, [(0, 0), (.06, .15), (.08, .5), (.05, .9), (0, 1)], TURNED)
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    low = min((o.evaluated_get(graph).matrix_world @ Vector(c)).z for o in made[start:] for c in o.evaluated_get(graph).bound_box)
+    place(start, move(x, 0, -low))
 
 
 def chess():
     """The puzzle's answer: a rook on the back rank."""
-    screen(None)
-    horizon((0.36, 0.075, 0.022))
-    light((5, 6, 4), 1.6, 7, 1300, WARM, (0, 0, 1))
-    light((-6, 3, 4.5), 1.4, 6, 620, COOL, (0, 0, 1))
-    light((-2, -5, 7), 4, 3, 170, PLAIN, (0, 0, 1))
-    for x in range(-7, 8):
-        for y in range(-4, 7):
-            slab((1.5, 1.5, 0.2), (x * 1.5, y * 1.5, -.1), IVORY if (x + y) % 2 else EBONY, 0.012, 0.008)
+    paper('1f5a45', 24).location.z = -.2
+    studio((0, 1, 1), 1.0, 0.2)
     base = [(0, 0), (.56, 0), (.56, 0), (.58, .1), (.5, .2), (.5, .26), (.42, .32), (.36, .36)]
     pawn = base + [(.24, .6), (.18, 1.0), (.18, 1.0), (.32, 1.06), (.32, 1.12), (.18, 1.18), (.3, 1.32), (.34, 1.5), (.28, 1.68), (.12, 1.8), (0, 1.82)]
     king = base + [(.28, .8), (.22, 1.5), (.24, 1.9), (.24, 1.9), (.42, 1.98), (.42, 2.05), (.28, 2.12), (.3, 2.3), (.42, 2.75), (.42, 2.75), (.36, 2.82), (.14, 2.94), (.1, 3.0), (0, 3.02)]
     rook = base + [(.32, .7), (.27, 1.2), (.3, 1.45), (.3, 1.45), (.46, 1.52), (.46, 1.58), (.42, 1.62), (.44, 1.7), (.45, 2.02), (.45, 2.02), (.32, 2.02), (.32, 2.02), (.3, 1.84), (.3, 1.84), (0, 1.84)]
+    green = material('square', '1f5a45', 0.45, grain=0.04, scale=200)
+    for x in range(-14, 14):
+        for y in range(-4, 14):
+            slab((1.5, 1.5, 0.2), (x * 1.5, y * 1.5, -.1), CARD if (x + y) % 2 else green, 0.012, 0.004)
     turned(king, (3.0, 1.5, 0), EBONY)
     slab((.09, .09, .42), (3.0, 1.5, 3.2), EBONY, .02, .015)
     slab((.3, .09, .09), (3.0, 1.5, 3.24), EBONY, .02, .015)
@@ -472,7 +540,7 @@ def chess():
         cut.hide_render = True
         boolean = made[-2 - a].modifiers.new('cut', 'BOOLEAN')
         boolean.object, boolean.solver = cut, 'EXACT'
-    view((-3.4, -7.6, 2.2), (1.3, 1.0, 1.25), 45, WIDE, focus=(0, 1.2, 1.5), fstop=0.9, shift=-0.1)
+    view((-3.4, -8.6, 3.2), (1.3, 1.0, 1.25), 42, WIDE, focus=(0, 1.2, 1.5), fstop=1.4, shift=-0.1)
 
 
 # Sequences: t runs from 0 to 1 as the page scrolls.
@@ -480,68 +548,331 @@ def chess():
 def turn(t):
     """The opening: the phone comes round from its back to its lit screen."""
     screen('overview')
-    horizon((0.20, 0.21, 0.30))
-    light((4.6, 4.5, 2), 1.2, 9, 1700, WARM, (0, 0, 0))
-    light((-5, 3, 1), 1.0, 9, 900, COOL, (0, 0, 0))
-    light((-3, -7, 5), 5, 4, 150, PLAIN, (0, 0, 0))
-    light((2.5, -6, 3), 0.7, 6, 220, PLAIN, (0, 0, 0))
+    sky.inputs['Strength'].default_value = 0.35
+    light((-6, -4, 5), 3, 7, 1100, KEY, (0, 0, 0))
+    light((6, 3, 2), 1.4, 9, 900, KEY, (0, 0, 0))
+    light((-5, 4, 1), 1.0, 9, 620, FILL, (0, 0, 0))
     e = ease(t)
     device(spin(mix(-13, 0, e), 'Y') @ spin(mix(-14, 0, e), 'X') @ spin(mix(208, 344, e), 'Z'))
     view((0, -21, 0), (0, 0, 0), 100, (1100, 1400))
 
 
-def stage(t):
-    """The phone that the two work sequences share, seen from the front left and above."""
-    screen(None)
-    light((5.5, 4, 3), 1.4, 8, 1500, WARM, (0, 0, 0))
-    light((-5.5, 1, 3), 1.2, 8, 800, COOL, (0, 0, 0))
-    light((-2, -7, 6), 5, 4, 260, PLAIN, (0, 0, 0))
-    horizon((0.10, 0.10, 0.22), 1)
-    device(Matrix())
-    panel(DW, DH, 0.01, (0, -.17, 0), WALLPAPER, DR, 0.002)
-    view((-10.5, -13.5, 6.0), (0.25, -.9, 0), 74, (1200, 1114))
-    return len(made)
+def table(aim=(0, 0, 1.0), lens=66, at=(-4.6, -13.5, 7.4)):
+    """What the work sequences share: one light, one angle, and a surface that only shows shadows."""
+    studio((0, 0, .8), 0.95, 0.3)
+    mesh_from(bpy.ops.mesh.primitive_plane_add, CARD, 'table', size=60).is_shadow_catcher = True
+    view(at, aim, lens, (1040, 832))
 
 
-def layers(t):
-    """Affinsys: a form described by the backend snaps together on the phone."""
-    stage(t)
-    parts = [(2.5, 0.42, 2.2, GLOW_WHITE, 1.3), (2.5, 0.72, 1.35, GLOW_BLUE, 1.1), (2.5, 0.72, 0.45, GLOW_BLUE, 1.6),
-             (2.5, 0.72, -.45, GLOW_WHITE, 0.8), (2.5, 0.78, -1.95, GLOW_WARM, 1.2)]
-    for i, (w, h, z, tint, line) in enumerate(parts):
-        p = span(t, 0.08 + i * 0.14, 0.36 + i * 0.15)
+def heart(size):
+    curve = lambda a: (16 * math.sin(a) ** 3, 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a))
+    return [(x * size / 34, (y + 2) * size / 34) for x, y in (curve(-math.tau * i / 64) for i in range(64))]
+
+
+def calendar(t):
+    """An event lands on its day, and the reminder rings."""
+    table((0.15, 0, 1.75), 66)
+    start = len(made)
+    slab((5.0, 4.3, .1), (0, 0, 0), CARD, .1, .02)
+    slab((5.0, .62, .02), (0, 1.82, .055), BOARD, .08, .004)
+    letters('Events', .36, CARD, move(-2.2, 1.8, .07), 'LEFT')
+    for day in range(31):
+        col, row = (day + 2) % 7, (day + 2) // 7
+        x, y = (col - 3) * .66, 1.12 - row * .68
+        slab((.58, .6, .012), (x, y, .055), IVORY, .05, .003)
+        letters(str(day + 1), .25, INK, move(x, y, .066))
+    p = span(t, .12, .55)
+    tile = len(made)
+    slab((.64, .66, .14), (0, 0, 0), MARIGOLD, .07, .03)
+    letters('17', .3, INK, move(0, 0, .075))
+    x, y = ((16 + 2) % 7 - 3) * .66, 1.12 - ((16 + 2) // 7) * .68
+    place(tile, move(x + (1 - p) * 1.4, y - (1 - p) * .4, .13 + (1 - p) * 3.4) @ spin((1 - p) * 38, 'Z') @ spin((1 - p) * -34, 'X') @ Matrix.Scale(mix(1.5, 1, p), 4))
+    for i in range(11):
+        ring = mesh_from(bpy.ops.mesh.primitive_torus_add, BRASS, 'ring', major_radius=.2, minor_radius=.025, major_segments=48)
+        ring.matrix_world = move((i - 5) * .42, 2.12, 0) @ spin(90, 'Y')
+    lean = spin(68, 'X')
+    place(start, move(-.35, .3, 2.12) @ lean)
+    slab((4.6, 1.5, .16), (-.35, .75, .08), WALNUT, .08, .03)
+    press = span(t, .66, .72) - span(t, .74, .8)
+    shake = math.sin(t * 90) * 5 * span(t, .7, .74) * (1 - span(t, .86, 1))
+    start = len(made)
+    turned([(0, .1), (.78, .1), (.78, .1), (.76, .3), (.6, .62), (.32, .82), (0, .88)], (0, 0, 0), BRASS, 2)
+    cylinder(.07, .2, (0, 0, .95 - press * .07), STEEL, .01)
+    cylinder(.13, .06, (0, 0, 1.06 - press * .07), STEEL, .02)
+    place(start, move(2.55, -1.5, .02) @ spin(shake, 'Y'))
+    cylinder(.86, .12, (2.55, -1.5, .06), EBONY, .03)
+
+
+def session(t):
+    """Signed-in cards left in the guest tray go back where they belong."""
+    table((0, -.1, 1.0), 72)
+    for x, label in ((-1.75, 'guest'), (1.75, 'signed in')):
+        slab((3.0, 3.3, .12), (x, 0, .06), WALNUT, .06, .02)
+        for w, d, ox, oy in ((3.0, .14, 0, 1.58), (3.0, .14, 0, -1.58), (.14, 3.3, -1.43, 0), (.14, 3.3, 1.43, 0)):
+            slab((w, d, .62), (x + ox, oy, .31), WALNUT, .04, .02)
+        slab((1.5, .03, .36), (x, -1.66, .33), CARD, .01, .005)
+        letters(label, .27, INK, move(x, -1.68, .33) @ STAND)
+
+    def card(mat, at, tilt=0.0, roll=0.0):
         start = len(made)
-        away = (1 - p) * (2.6 + (i % 3) * 0.7)
-        if tint is GLOW_WARM:
-            panel(w, h, 0.1, (0, 0, 0), GLOW_WARM, 0.2, 0.03)
-            panel(line, 0.1, 0.03, (0, -.065, 0), RUBBER, 0.045, 0.01)
-        else:
-            panel(w, h, 0.1, (0, 0, 0), GLASS, 0.16, 0.03)
-            panel(line, 0.09, 0.03, (-w / 2 + .22 + line / 2, -.065, 0), tint, 0.04, 0.01)
-        place(start, move((1 - p) * (0.5 if i % 2 else -0.5), -.24 - away, z) @ spin((1 - p) * (14 if i % 2 else -10), 'Z'))
+        slab((2.1, 1.35, .06), (0, 0, 0), mat, .12, .015)
+        cylinder(.2, .03, (-.68, .25, .035), INK if mat is CARD else WALNUT, .005)
+        for i, w in enumerate((.95, .7)):
+            slab((w, .09, .02), (-.3 + w / 2, .32 - i * .24, .035), INK if mat is CARD else WALNUT, .03, .003)
+        place(start, move(*at) @ spin(tilt, 'Z') @ spin(roll, 'Y'))
+
+    card(CARD, (-1.75, .05, .17), 4)
+    card(CARD, (-1.72, .0, .25), -5)
+    card(MARIGOLD, (1.75, .05, .17), -3)
+    for i in range(3):
+        p = span(t, .1 + (2 - i) * .22, .44 + (2 - i) * .22)
+        x = mix(-1.75 + (i - 1) * .06, 1.75 + (i - 1) * .07, p)
+        card(MARIGOLD, (x, mix(.06, .02, p) + (i - 1) * .1, mix(.34 + i * .09, .26 + (2 - i) * .09, p) + math.sin(p * math.pi) * 2.1), mix((-8, 10, -4)[i], (5, -6, 3)[i], p), math.sin(p * math.pi) * 24)
 
 
-def event(t):
-    """Best Buy: an event drops into the phone's own calendar."""
-    stage(t)
-    panel(1.5, 0.14, 0.05, (-.5, -.2, 2.35), GLOW_WHITE, 0.06, 0.01)
-    for row in range(5):
-        for col in range(5):
-            picked = (row, col) == (2, 3)
-            p = span(t, 0.62, 0.95) if picked else span(t, (row + col) * 0.035, 0.28 + (row + col) * 0.035)
+def saved(t):
+    """Two copies of one list disagree, then the wrong ones turn over."""
+    table((0, 0, .45), 70)
+    app, server = (1, 0, 0, 1, 1), (1, 1, 0, 1, 0)
+    for y, label, states in ((.98, 'server', server), (-.98, 'app', app)):
+        slab((6.6, 1.6, .22), (0, y, .11), WALNUT, .12, .04)
+        letters(label, .34, CARD, move(-3.0, y, .226), 'LEFT')
+        for i, state in enumerate(states):
+            x, flip = -1.3 + i * 1.02, 0.0
+            cylinder(.45, .02, (x, y, .225), EBONY, .004)
+            if label == 'app' and state != server[i]:
+                flip = span(t, .2 + (.3 if i == 4 else 0), .5 + (.3 if i == 4 else 0))
+            shown = 180 * (abs((0 if state else 1) - flip))
             start = len(made)
-            panel(0.42, 0.62, 0.09, (0, 0, 0), GLOW_WARM if picked else GLASS, 0.1, 0.025)
-            if not picked:
-                panel(0.16, 0.05, 0.03, (-.08, -.06, .2), GLOW_WHITE, 0.02, 0.005)
-            far = (1 - p) * (4.4 if picked else 1.2 + 0.2 * (row + col))
-            place(start, move((col - 2) * 0.52 + (1 - p) * (.5 if picked else 0), -.23 - far, 1.55 - row * 0.76 + (1 - p) * (0.9 if picked else 0))
-                  @ spin((1 - p) * (-38 if picked else 0), 'Z') @ Matrix.Scale(mix(1.9, 1, p) if picked else 1, 4))
+            cylinder(.4, .07, (0, 0, .036), MARIGOLD, .015)
+            cylinder(.4, .07, (0, 0, -.036), CARD, .015)
+            top = prism(heart(.42), .02, INK, .004)
+            top.location.z = .07
+            place(start, move(x, y, .31 + math.sin(flip * math.pi) * .95) @ spin(shown, 'X'))
+
+
+def faster(t):
+    """The same job, taking less and less of the clock."""
+    table((0, 0, 1.95), 60, (-3.4, -14.5, 5.4))
+    start = len(made)
+    turned([(0, -.3), (1.95, -.3), (2.1, -.2), (2.12, .1), (2.05, .24), (1.9, .27), (1.86, .2), (1.86, .1), (1.86, .1), (0, .1)], (0, 0, 0), STEEL, 2)
+    turned([(0, .15), (1.86, .15)], (0, 0, 0), CARD, 0)
+    for i in range(60):
+        big = i % 5 == 0
+        tick = slab((.05 if big else .025, .24 if big else .12, .012), (0, 1.62 if big else 1.68, .16), INK, .008, .002)
+        tick.matrix_world = spin(-i * 6, 'Z') @ move(*tick.location)
+    angle = mix(306, 84, ease((t - .1) / .8))
+    prism([(0, 0)] + [(1.4 * math.sin(rad(a)), 1.4 * math.cos(rad(a))) for a in [angle * i / 90 for i in range(90, -1, -1)]], .02, MARIGOLD, 0).location.z = .152
+    hand = slab((.06, 1.9, .03), (0, .62, .21), INK, .02, .006)
+    hand.matrix_world = spin(-angle, 'Z') @ move(*hand.location)
+    cylinder(.13, .1, (0, 0, .22), BRASS, .02)
+    for a, r, length in ((0, .2, .5), (42, .13, .3), (-42, .13, .3)):
+        between((2.05 * math.sin(rad(a)), 2.05 * math.cos(rad(a)), 0), ((2.05 + length) * math.sin(rad(a)), (2.05 + length) * math.cos(rad(a)), 0),
+                [(0, 0), (r * .6, .0), (r * .6, .45), (r, .45), (r * 1.1, .5), (r * 1.1, .95), (r, 1), (0, 1)], STEEL)
+    loop = mesh_from(bpy.ops.mesh.primitive_torus_add, STEEL, 'loop', major_radius=.36, minor_radius=.05, major_segments=64)
+    loop.location = (0, 2.86, 0)
+    place(start, move(0, 0, 2.12) @ spin(78, 'X') @ spin(-6, 'Y'))
+    slab((2.6, 1.3, .2), (0, .1, .1), WALNUT, .1, .04)
+
+
+def flagged(t):
+    """One problem gets a flag, and a thread to each team that can help."""
+    table((.05, .2, .65), 66)
+    slab((3.2, 2.5, .2), (0, -.55, .1), WALNUT, .12, .04)
+    spot = (1, 0)
+    for col in range(5):
+        for row in range(4):
+            if (col, row) != spot:
+                cylinder(.17, .16, ((col - 2) * .56, -1.4 + row * .56, .27), BOXWOOD, .03)
+    x, y = (spot[0] - 2) * .56, -1.4 + spot[1] * .56
+    up = span(t, .06, .3)
+    cylinder(.17, .16, (x, y, .27), RED, .03)
+    if up > .01:
+        cylinder(.03, 1.15 * up, (x, y, .3 + .575 * up), STEEL, .005)
+        flag = prism([(0, 0), (.72, .22), (0, .46)], .03, RED, .006)
+        flag.matrix_world = move(x + .02, y, .3 + 1.15 * up - .48) @ STAND
+    for i, (tx, ty, label) in enumerate(((-2.75, 1.5, 'product'), (.35, 2.25, 'QA'), (2.95, 1.1, 'backend'))):
+        p = span(t, .32 + i * .16, .58 + i * .16)
+        lit = span(t, .54 + i * .16, .64 + i * .16)
+        slab((1.85, .8, .8), (tx, ty, .4), BOXWOOD, .08, .04)
+        letters(label, .36, INK, move(tx, ty - .405, .4) @ STAND)
+        cylinder(.16, .1, (tx, ty, .82 + lit * .04), MARIGOLD if lit > .5 else EBONY, .02)
+        if p > .02:
+            a, b = Vector((x, y, .42)), Vector((tx, ty, .92))
+            high = lambda s: a.lerp(b, s) + Vector((0, 0, math.sin(s * math.pi) * .55))
+            tube([high(p * s / 14) for s in range(15)], .03, RED)
+
+
+def together(t):
+    """Four teams, one piece of work."""
+    table((0, 0, .3), 66, (-3.2, -11.5, 10.5))
+    size = 1.95
+
+    def outline(right, top, left, bottom):
+        half, pts = size / 2, []
+        for k, kind in enumerate((bottom, right, top, left)):
+            edge = [(-half, 0)]
+            if kind:
+                edge += [(.25 * math.cos(rad(a)), kind * (.17 + .25 * math.sin(rad(a)))) for a in range(222, -43, -12)]
+            for u, v in edge:
+                a = rad(90 * k)
+                px, py = u, -half - v
+                pts.append((px * math.cos(a) - py * math.sin(a), px * math.sin(a) + py * math.cos(a)))
+        return pts
+
+    pieces = (('product', -1, 1, CARD, (1, 0, 0, -1)), ('QA', 1, 1, BOXWOOD, (0, 0, -1, 1)), ('app', -1, -1, MARIGOLD, (-1, 1, 0, 0)), ('backend', 1, -1, WALNUT, (0, -1, 1, 0)))
+    for i, (label, sx, sy, mat, tabs) in enumerate(pieces):
+        p = span(t, .08 + i * .13, .46 + i * .15)
+        start = len(made)
+        prism(outline(*tabs), .3, mat, .025)
+        letters(label, .36, CARD if mat is WALNUT else INK, move(0, 0, .304))
+        far = 1 - p
+        place(start, move(sx * (size / 2 + .006 + far * 1.05), sy * (size / 2 + .006 + far * .8), far * (.25 + .15 * i)) @ spin(far * (16, -20, -14, 22)[i], 'Z'))
+
+
+def forms(t):
+    """A description on paper becomes a form, one part for each line."""
+    table((.1, 0, 1.75), 62)
+    start = len(made)
+    slab((2.7, 3.7, .05), (0, 0, 0), CARD, .08, .01)
+    rows = ('{ "form": [', '"name",', '"amount",', '"agree",', '"send"', '] }')
+    done = [span(t, .06 + i * .22, .3 + i * .22) for i in range(4)]
+    for i, line in enumerate(rows):
+        inner = 0 < i < 5
+        if inner and done[i - 1] > .02:
+            slab((2.1 * min(1, done[i - 1] * 3), .42, .012), (-1.02 + 1.05 * min(1, done[i - 1] * 3), 1.4 - i * .56, .03), MARIGOLD, .04, .003)
+        letters(line, .3, INK, move(-.92 if inner else -1.12, 1.4 - i * .56, .04), 'LEFT')
+    place(start, move(-1.95, .2, 1.95) @ spin(74, 'X') @ spin(0, 'Y'))
+    slab((2.5, .9, .14), (-1.95, .35, .07), WALNUT, .06, .03)
+    start = len(made)
+    slab((2.9, 3.9, .14), (0, 0, 0), BOXWOOD, .16, .04)
+    parts = []
+    for i, p in enumerate(done):
+        if p < .02:
+            continue
+        begin, y = len(made), 1.35 - i * .88
+        if i < 2:
+            slab((2.4, .66, .12), (0, 0, 0), CARD, .1, .025)
+            letters(('Name', 'Amount')[i], .25, INK, move(-1.02, 0, .064), 'LEFT')
+        elif i == 2:
+            slab((2.4, .66, .12), (0, 0, 0), CARD, .1, .025)
+            letters('Agree', .25, INK, move(-1.02, 0, .064), 'LEFT')
+            slab((.62, .32, .05), (.72, 0, .07), BOARD, .155, .01)
+            cylinder(.12, .06, (.87, 0, .11), CARD, .01)
+        else:
+            slab((2.4, .72, .16), (0, 0, 0), MARIGOLD, .12, .03)
+            letters('Send', .28, INK, move(0, 0, .084))
+        far = 1 - p
+        parts.append((begin, len(made), move(far * -3.5, mix(y, .84 - i * .56, far), .13 + math.sin(p * math.pi) * 1.1 + far * .1) @ spin(math.sin(p * math.pi) * -9, 'Z') @ Matrix.Scale(mix(1, .72, far), 4)))
+    bpy.context.view_layer.update()
+    for a, b, matrix in parts:
+        for obj in made[a:b]:
+            obj.matrix_world = matrix @ obj.matrix_world
+    place(start, move(1.6, .3, 2.02) @ spin(74, 'X'))
+    slab((2.6, .9, .14), (1.6, .45, .07), WALNUT, .06, .03)
+
+
+def payment(t):
+    """The gate is shut, the coin rolls back, and the second try goes through."""
+    table((.1, 0, .9), 62, (-9.5, -10.5, 6.6))
+    slab((7.4, 1.3, .3), (0, 0, .15), WALNUT, .1, .05)
+    for y in (-.24, .24):
+        slab((7.2, .14, .16), (0, y, .38), BOXWOOD, .03, .02)
+    for y in (-.5, .5):
+        cylinder(.08, 2.9, (.9, y * 1.3, 1.6), STEEL, .02)
+        ball(.13, (.9, y * 1.3, 3.1), BRASS)
+    lift = span(t, .5, .64)
+    slab((.1, 1.1, 1.0), (.9, 0, .98 + lift * 1.5), MARIGOLD if lift > .5 else RED, .03, .02)
+    x = mix(-3.1, .16, ease(t / .28)) if t < .28 else mix(.16, -1.7, ease((t - .28) / .22)) if t < .5 else mix(-1.7, 3.0, ease((t - .6) / .36))
+    coin = keep(bpy.data.objects.new('coin', coin_mesh(BRASS)))
+    coin.matrix_world = move(x, 0, .3 + .68) @ spin(math.degrees(x / .68), 'Y') @ spin(90, 'X') @ Matrix.Diagonal((1, 1, 1.4, 1))
+    letters('pay', .3, CARD, move(-3.3, -.655, .16) @ STAND, 'LEFT')
+    letters('paid', .3, CARD, move(3.3, -.655, .16) @ STAND, 'RIGHT')
+
+
+def release(t):
+    """Tip the first domino and the rest of the release does itself."""
+    table((.2, 0, .95), 61, (-7.0, -12.5, 6.6))
+    count, gap, thick, height = 8, .74, .22, 1.7
+    rest = math.degrees(math.acos(thick / gap))
+    for i in range(count):
+        begun = .06 + i * .085
+        angle = (90 if i == count - 1 else rest) * max(0, min(1, (t - begun) / .2)) ** 1.8
+        start = len(made)
+        slab((thick, 1.0, height), (-thick / 2, 0, height / 2), MARIGOLD if i == 0 else EBONY if i % 2 else BOXWOOD, .04, .03)
+        if i == 0:
+            letters('push', .34, INK, Matrix(((0, 0, -1, -thick - .002), (-1, 0, 0, 0), (0, 1, 0, height * .62), (0, 0, 0, 1))))
+        place(start, move((i - count / 2) * gap - .55, 0, .02) @ spin(angle, 'Y'))
+    up = span(t, .78, .92)
+    slab((1.9, 1.3, .8), (3.75, 0, .4), WALNUT, .08, .04)
+    letters('release', .42, CARD, move(3.75, -.655, .4) @ STAND)
+    cylinder(.035, 1.5 * up + .02, (3.75, 0, .8 + .75 * up), STEEL, .005)
+    flag = prism([(0, 0), (.95, .29), (0, .58)], .03, MARIGOLD, .006)
+    flag.matrix_world = move(3.78, 0, .82 + 1.5 * up - .58 * up) @ STAND @ Matrix.Scale(max(.02, up), 4)
+
+
+def locked(t):
+    """The lid shuts, the lock closes and the key turns."""
+    table((0, -.6, 1.4), 62)
+    w, d, h = 4.2, 2.6, 1.7
+    slab((w, d, .14), (0, 0, .07), WALNUT, .05, .02)
+    for sw, sd, x, y in ((w, .16, 0, -d / 2 + .08), (w, .16, 0, d / 2 - .08), (.16, d, -w / 2 + .08, 0), (.16, d, w / 2 - .08, 0)):
+        slab((sw, sd, h), (x, y, h / 2), WALNUT, .04, .02)
+    slab((2.6, 1.5, .8), (0, 0, .55), MARIGOLD, .1, .05)
+    letters('app', .8, INK, move(0, 0, .955))
+    lid = len(made)
+    slab((w + .08, d + .08, .34), (0, -d / 2, .17), WALNUT, .06, .03)
+    slab((.5, .05, .75), (0, -d - .07, -.02), BRASS, .06, .01)
+    place(lid, move(0, d / 2, h) @ spin(-68 * (1 - span(t, .02, .42)), 'X'))
+    for x in (-1.5, 1.5):
+        slab((.3, .05, .5), (x, -d / 2 - .02, .5), BRASS, .06, .01)
+    near, shut, key = span(t, .34, .56), span(t, .56, .7), span(t, .76, .94)
+    front, z = -d / 2 - .32 - (1 - near) * 1.7, h - .95
+    panel(1.15, 1.0, .36, (0, front, z), BRASS, .16, .05)
+    up = (1 - shut) * .34
+    tube([(-.34, front, z + .3 + up), (-.34, front, z + .85 + up), (-.3, front, z + 1.12 + up), (0, front, z + 1.24 + up), (.3, front, z + 1.12 + up), (.34, front, z + .85 + up), (.34, front, z + (.3 if shut > .5 else .62) + up)], .085, STEEL)
+    start = len(made)
+    slab((.09, .55, .07), (0, -.28, 0), STEEL, .02, .01)
+    bow = mesh_from(bpy.ops.mesh.primitive_torus_add, STEEL, 'bow', major_radius=.22, minor_radius=.05)
+    bow.location = (0, -.72, 0)
+    place(start, move(0, front - .18, z - .12) @ spin(90 * key, 'Y'))
 
 
 def clear():
     for obj in made:
         bpy.data.objects.remove(obj)
     made.clear()
+    screen(None)
+    for shapes in (bpy.data.meshes, bpy.data.curves):
+        for shape in [x for x in shapes if not x.users]:
+            shapes.remove(shape)
+
+
+def tidy(path, quality=70):
+    """Smooths the shadow and drops its faint outer haze. Render noise in there triples the file size."""
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    pixels = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(h, w, 4)
+    alpha = pixels[..., 3]
+    shadow = ((pixels[..., :3].max(2) < 0.05) & (alpha < 0.85)).astype(np.float32)
+
+    def blur(values, reach):
+        for axis in (0, 1):
+            total = np.cumsum(np.pad(values, [(reach + 1, reach) if i == axis else (0, 0) for i in (0, 1)], 'edge'), axis, np.float64)
+            values = (np.take(total, range(2 * reach + 1, total.shape[axis]), axis) - np.take(total, range(total.shape[axis] - 2 * reach - 1), axis)) / (2 * reach + 1)
+        return values
+
+    soft, weight = alpha * shadow, shadow
+    for _ in range(3):
+        soft, weight = blur(soft, 5), blur(weight, 5)
+    smooth = np.clip((soft / np.maximum(weight, 1e-4) - 0.1) / 0.9, 0, 1)
+    pixels[..., 3] = np.where(shadow > 0, np.round(smooth * 127) / 127, alpha)
+    pixels[shadow > 0, :3] = 0
+    image.pixels.foreach_set(pixels.ravel())
+    image.save(filepath=path, quality=quality)
+    bpy.data.images.remove(image)
 
 
 def render(path, transparent, samples):
@@ -553,6 +884,8 @@ def render(path, transparent, samples):
     scene.render.resolution_percentage = 50 if draft else 100
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+    if transparent:
+        tidy(path)
 
 
 def still(build):
@@ -561,42 +894,19 @@ def still(build):
     render(os.path.join(OUT, f'{build.__name__}.webp'), False, 256)
 
 
-def exposures(build, count=8):
-    """Adds up separate exposures, the last one brightest, like a strobe photograph."""
-    import numpy as np
-    total = None
-    for i in range(count):
-        clear()
-        build.step = i
-        build()
-        path = os.path.join(bpy.app.tempdir, f'{build.__name__}-{i}.webp')
-        render(path, False, 96)
-        image = bpy.data.images.load(path)
-        pixels = np.array(image.pixels[:]).reshape(-1, 4) * (1 if i == count - 1 else 0.3 + 0.5 * i / count)
-        total = pixels if total is None else np.maximum(total, pixels)
-        size = image.size[:]
-    out = bpy.data.images.new('exposures', *size)
-    total[:, 3] = 1
-    out.pixels = total.ravel()
-    scene.render.image_settings.color_mode = 'RGB'
-    out.filepath_raw, out.file_format = os.path.join(OUT, f'{build.__name__}.webp'), 'WEBP'
-    out.save(quality=84)
-
-
 def sequence(build, count):
     folder = os.path.join(OUT, build.__name__)
     os.makedirs(folder, exist_ok=True)
     for i in range(steps or count):
         clear()
         build(i / ((steps or count) - 1))
-        render(os.path.join(folder, f'{i:02d}.webp'), True, 40)
+        render(os.path.join(folder, f'{i:02d}.webp'), True, 24)
 
 
-jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, farm, chat, chess)}
-jobs['fall'] = lambda: exposures(fall)
+jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, fall, farm, chat, chess)}
 jobs['turn'] = lambda: sequence(turn, 48)
-jobs['layers'] = lambda: sequence(layers, 36)
-jobs['event'] = lambda: sequence(event, 36)
+for act in (calendar, session, saved, faster, flagged, together, forms, payment, release, locked):
+    jobs[act.__name__] = lambda f=act: sequence(f, 30)
 for name, job in jobs.items():
     if not only or name in only:
         job()

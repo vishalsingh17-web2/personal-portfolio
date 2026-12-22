@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import { ArrowRight } from 'lucide-react'
 import { personalInfo } from '@/data/portfolio-data'
-import { StarField } from '@/components/visuals/StarField'
 import { FlatPhone, PhoneErrorBoundary } from '@/components/visuals/FlatPhone'
 import { SiteHeader } from '@/components/site/SiteHeader'
 import { SocialLinks } from '@/components/site/SocialLinks'
@@ -60,13 +59,12 @@ export default function HeroWithPhone({ onViewChange }: { onViewChange: (view: V
           opacity: 0,
           width: '600px',
           height: '600px',
-          background: 'radial-gradient(circle, rgba(0,145,255,0.035) 0%, rgba(0,145,255,0.015) 30%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(243,236,218,0.07) 0%, rgba(243,236,218,0.03) 30%, transparent 70%)',
           filter: 'blur(30px)',
         }}
       />
 
-      <StarField />
-      <div className="dusk" aria-hidden="true" />
+      <div className="board" aria-hidden="true" />
 
       <main className="site-wrap phone-view-grid">
         <motion.div {...rise(0.2)} className="phone-view-intro">

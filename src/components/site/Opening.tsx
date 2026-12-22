@@ -3,7 +3,6 @@ import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import { personalInfo } from '@/data/portfolio-data'
-import { StarField } from '@/components/visuals/StarField'
 import { Sequence } from './Sequence'
 import { useProgress, useStill } from './scroll'
 
@@ -27,8 +26,7 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => voi
   const outroOpacity = useTransform(progress, [0.7, 0.82], [0, 1])
   const outroY = useTransform(progress, [0.7, 0.84], [30, 0])
   const outroVisible = useTransform(progress, value => value < 0.7 ? 'hidden' : 'visible')
-  const glowY = useTransform(progress, [0, 1], ['6%', '-6%'])
-  const starsY = useTransform(progress, [0, 1], ['0%', '-12%'])
+  const boardY = useTransform(progress, [0, 1], ['0%', '-22%'])
 
   // The phone leans a little towards the cursor.
   const pointerX = useMotionValue(0)
@@ -49,8 +47,7 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => voi
   return (
     <section ref={ref} className="opening" data-still={still} aria-labelledby="hero-title">
       <div className="opening-stage">
-        <motion.div className="opening-stars" style={still ? undefined : { y: starsY }}><StarField /></motion.div>
-        <motion.div className="dusk" style={still ? undefined : { y: glowY }} aria-hidden="true" />
+        <motion.div className="board" style={still ? undefined : { y: boardY }} aria-hidden="true" />
 
         {!still && (
           <p className="opening-words" aria-hidden="true">

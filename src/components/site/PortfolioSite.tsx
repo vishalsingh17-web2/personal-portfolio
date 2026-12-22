@@ -10,7 +10,6 @@ import { Drift, Rise, Statement } from './motion'
 import { useProgress, useStill } from './scroll'
 import { Opening } from './Opening'
 import { Projects } from './Projects'
-import { Sequence } from './Sequence'
 import { SiteHeader } from './SiteHeader'
 import { socials } from './socials'
 import { Work } from './Work'
@@ -51,19 +50,15 @@ function ChessBand() {
   )
 }
 
+// The card-white end sheet slides up over the page.
 function Closing() {
   const still = useStill()
   const [ref, progress] = useProgress<HTMLElement>(['start end', 'end end'])
-  const glowY = useTransform(progress, [0, 1], ['55%', '0%'])
-  const titleX = useTransform(progress, [0, 1], ['22vw', '0vw'])
-  const phoneY = useTransform(progress, [0, 1], ['50%', '0%'])
-  const phoneTurn = useTransform(progress, [0, 1], [0.35, 1])
+  const titleX = useTransform(progress, [0, 1], ['30vw', '0vw'])
+  const boardY = useTransform(progress, [0, 1], ['0%', '-16%'])
   return (
     <footer ref={ref} id="contact" className="closing" aria-labelledby="contact-title">
-      <motion.div className="dusk" style={still ? undefined : { y: glowY }} aria-hidden="true" />
-      <motion.div className="closing-phone" style={still ? undefined : { y: phoneY }}>
-        <Sequence name="turn" count={48} width={1100} height={1400} progress={phoneTurn} still={still ? 47 : undefined} />
-      </motion.div>
+      <motion.div className="board" style={still ? undefined : { y: boardY }} aria-hidden="true" />
       <div className="site-wrap">
         <motion.h2 id="contact-title" style={still ? undefined : { x: titleX }}>Say hello</motion.h2>
         <p>Got a role, a project or a chess rematch in mind? Write to me at <a href={`mailto:${personalInfo.email}`}>{personalInfo.email}</a>.</p>

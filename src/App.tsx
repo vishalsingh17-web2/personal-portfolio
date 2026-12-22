@@ -22,7 +22,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Analytics />
-      <Suspense fallback={<div className="h-[100dvh] w-screen bg-[#030712]" />}>
+      <Suspense fallback={<div className="h-[100dvh] w-screen bg-[#030712] lg:bg-[#164334]" />}>
         {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
         {!isDesktop ? <PhoneApp />
           : view === 'site' ? <PortfolioSite onViewChange={changeView} />

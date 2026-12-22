@@ -13,7 +13,7 @@ A developer portfolio with two views on large screens. **Desktop** is a full pag
 ## Features
 
 - Desktop / Mobile switch; Three.js loads only when the Mobile view is opened
-- Desktop page that moves with the scroll: a Blender phone that turns to its lit screen, work scenes that assemble beside the text, stacked projects with parallax, full details in dialogs, and a playable chess puzzle
+- Desktop page that moves with the scroll: a Blender phone that turns to its lit screen, a small Blender scene that acts out each work statement, stacked projects with parallax, full details in dialogs, and a playable chess puzzle
 - Native scrolling throughout; with reduced motion the page is still and the projects are a plain list
 - Original 3D phone with a titanium frame, polished edges, antenna bands and side buttons
 - Flat CSS phone with the same content when WebGL or the 3D files are unavailable
@@ -56,7 +56,7 @@ pnpm preview
 
 `--screen` puts a capture of the phone UI on the model's display. Retake the capture when that UI changes.
 
-`blender/build_scenes.py` renders the desktop page's pictures into `public/images/` from that file: one still for each project plus chess, and three frame sequences (`turn`, `event`, `layers`) that `src/components/site/Sequence.tsx` plays as the page scrolls. Run it the same way; add `-- --only turn,chat` to render some of them, or `-- --draft /some/folder` for quick half-size drafts.
+`blender/build_scenes.py` renders the desktop page's pictures into `public/images/` from that file: one still for each project plus chess, and frame sequences (`turn` for the opening, and one for each statement in `story.ts`) that `src/components/site/Sequence.tsx` plays as the page scrolls. Run it the same way; add `-- --only turn,calendar` to render some of them, or `-- --draft /some/folder` for quick half-size drafts.
 
 ## Customisation
 

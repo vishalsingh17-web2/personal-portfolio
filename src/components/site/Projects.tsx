@@ -27,7 +27,7 @@ function Panel({ project, index, last }: { project: Project; index: number; last
   }
   return (
     <div ref={slot} className="panel-slot" onFocus={reveal}>
-      <motion.article className="panel" style={still || last ? undefined : { scale }}>
+      <motion.article className="panel" data-light={story.light} style={still || last ? undefined : { scale }}>
         <motion.img src={`/images/${story.image}.webp`} alt="" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y: imageY, scale: imageScale }} />
         <motion.div className="site-wrap panel-text" style={still ? undefined : { y: textY }}>
           <h3>{project.title}</h3>
