@@ -1,7 +1,10 @@
 """Builds the hero phone, saves device.blend, exports the web GLB and optional stills.
 
 Run from the repository root:
-  Blender --background --python blender/build_device.py -- [--screen screenshot.png --stills out_dir]
+  Blender --background --python blender/build_device.py -- --screen blender/screens/overview.png [--stills out_dir]
+
+With --screen it also renders the two phones on the desktop page. The screens are captures
+of the site's own mobile view at 390 x 840; retake them when that view changes.
 
 Model space matches the site: x right, y up, z towards the viewer. The display is
 390 x 840 CSS px at the scale used by IPhone3D.tsx, so the HTML screen fits exactly.
@@ -375,6 +378,15 @@ def still(path, yaw, pitch, roll, distance, size, target=(0, 0, 0)):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
 
+
+# The desktop page's opening picture: both phones share one angle so they line up as a pair.
+if screenshot:
+    scene.render.image_settings.file_format = 'WEBP'
+    scene.render.image_settings.color_mode = 'RGBA'
+    scene.render.image_settings.quality = 84
+    for name in ('overview', 'projects'):
+        tex.image = bpy.data.images.load(os.path.join(ROOT, f'blender/screens/{name}.png'))
+        still(os.path.join(ROOT, f'public/images/phone-{name}.webp'), -26, 6, 0, 17.4, (760, 1300))
 
 scene.render.image_settings.file_format = 'PNG'
 

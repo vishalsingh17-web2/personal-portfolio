@@ -1,13 +1,11 @@
-import { lazy, Suspense, useState, useCallback } from "react";
-import { MotionConfig } from "framer-motion";
+import { lazy, Suspense, useState, useCallback } from 'react'
+import { MotionConfig } from 'framer-motion'
 import { Analytics } from '@vercel/analytics/react'
+import { useIsDesktop, useView } from '@/lib/view'
 
-const HeroWithPhone = lazy(() =>
-  import('./components/sections/HeroWithPhone').then((module) => ({
-    default: module.HeroWithPhone,
-  }))
-)
-
+const PhoneApp = lazy(() => import('./components/phone/PhoneApp'))
+const PortfolioSite = lazy(() => import('./components/site/PortfolioSite'))
+const HeroWithPhone = lazy(() => import('./components/sections/HeroWithPhone'))
 const SplashScreen = lazy(() =>
   import('./components/visuals/SplashScreen').then((module) => ({
     default: module.SplashScreen,
@@ -15,7 +13,10 @@ const SplashScreen = lazy(() =>
 )
 
 function App() {
-  const [showSplash, setShowSplash] = useState(true)
+  const isDesktop = useIsDesktop()
+  const [view, changeView] = useView()
+  // The desktop page opens straight away; only the phone layouts have a splash.
+  const [showSplash, setShowSplash] = useState(!isDesktop || view === 'phone')
   const handleSplashComplete = useCallback(() => setShowSplash(false), [])
 
   return (
@@ -23,11 +24,12 @@ function App() {
       <Analytics />
       <Suspense fallback={<div className="h-[100dvh] w-screen bg-[#030712]" />}>
         {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
-        <HeroWithPhone />
+        {!isDesktop ? <PhoneApp />
+          : view === 'site' ? <PortfolioSite onViewChange={changeView} />
+          : <HeroWithPhone onViewChange={changeView} />}
       </Suspense>
     </MotionConfig>
   )
 }
 
-
-export default App;
+export default App

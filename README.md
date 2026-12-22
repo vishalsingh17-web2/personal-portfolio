@@ -1,6 +1,6 @@
 # Vishal's Portfolio
 
-An interactive developer portfolio built as an iOS-style experience. On desktop, a 3D phone renders in WebGL with the portfolio navigable inside it. On mobile, the phone UI fills the screen directly.
+A developer portfolio with two views on large screens. **Desktop** is a full page with experience, projects, about and contact. **Mobile** is an interactive 3D phone with the portfolio navigable inside it, and has its own address: `/?view=mobile`. Below 1024px the phone UI fills the screen directly.
 
 ## Tech Stack
 
@@ -12,6 +12,8 @@ An interactive developer portfolio built as an iOS-style experience. On desktop,
 
 ## Features
 
+- Desktop / Mobile switch; Three.js loads only when the Mobile view is opened
+- Live JSON-to-form demo on the desktop page
 - Original 3D phone with a titanium frame, polished edges, antenna bands and side buttons
 - Flat CSS phone with the same content when WebGL or the 3D files are unavailable
 - Interactive HTML overlay (portfolio content) synchronized with the 3D phone geometry
@@ -19,7 +21,7 @@ An interactive developer portfolio built as an iOS-style experience. On desktop,
 - Lightweight CSS star field background
 - iOS Settings-style grouped navigation, large titles, edge-swipe back, and reduced-motion-aware transitions
 - Sections: About, Experience, Projects, Education, Resume, Contact
-- Stable desktop role heading and a View projects action that opens the phone’s Projects screen
+- View projects action in the Mobile view that opens the phone’s Projects screen
 - iOS status bar with live clock
 - Direct social links, email actions, and clipboard copy feedback
 - Fully responsive — mobile shows the phone UI fullscreen without downloading Three.js; desktop loads the 3D scene separately
@@ -48,11 +50,13 @@ pnpm preview
 `blender/build_device.py` generates `blender/device.blend` and the desktop model in `public/models/hero/hero-device.glb`. Edit the script and rerun it with Blender 5.3 rather than editing the outputs by hand, because it overwrites them. On macOS:
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_device.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_device.py -- --screen blender/screens/overview.png
 ```
+
+With `--screen` it also renders the two phones in the desktop page's hero (`public/images/`) from the captures in `blender/screens/`. Retake those captures when the phone UI changes.
 
 ## Customisation
 
-All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skills`, and `education` there. No other files need to change for content updates.
+All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skills`, and `education` there. The desktop page also has some copy of its own in `src/components/site/PortfolioSite.tsx`, including which bullets each role shows first, and a drawing per project in `src/components/site/Diagrams.tsx`, matched by project title.
 
 Place your resume PDF at `public/resume.pdf` to enable the Resume screen download/view buttons.

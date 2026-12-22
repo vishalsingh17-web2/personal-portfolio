@@ -173,7 +173,7 @@ export function IPhone3D({ children, className = '' }: IPhone3DProps) {
 
   return (
     <div className={`relative w-full h-full bg-transparent ${className}`}>
-      <Canvas camera={{ position: [0, 0, 9.1], fov: 45 }}
+      <Canvas camera={{ position: [0, 0, 8.7], fov: 45 }}
         resize={{ offsetSize: true }} // ignore the entrance scale, or the canvas stays 10% small
         dpr={[1, 2]} frameloop={visible ? 'demand' : 'never'}
         gl={defaults => {
