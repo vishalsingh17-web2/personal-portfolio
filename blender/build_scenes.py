@@ -565,11 +565,6 @@ def table(aim=(0, 0, 1.0), lens=66, at=(-4.6, -13.5, 7.4)):
     view(at, aim, lens, (1040, 832))
 
 
-def heart(size):
-    curve = lambda a: (16 * math.sin(a) ** 3, 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a))
-    return [(x * size / 34, (y + 2) * size / 34) for x, y in (curve(-math.tau * i / 64) for i in range(64))]
-
-
 def calendar(t):
     """An event lands on its day, and the reminder rings."""
     table((0.15, 0, 1.75), 66)
@@ -604,57 +599,56 @@ def calendar(t):
     cylinder(.86, .12, (2.55, -1.5, .06), EBONY, .03)
 
 
-def session(t):
-    """Signed-in cards left in the guest tray go back where they belong."""
-    table((0, -.1, 1.0), 72)
-    for x, label in ((-1.75, 'guest'), (1.75, 'signed in')):
-        slab((3.0, 3.3, .12), (x, 0, .06), WALNUT, .06, .02)
-        for w, d, ox, oy in ((3.0, .14, 0, 1.58), (3.0, .14, 0, -1.58), (.14, 3.3, -1.43, 0), (.14, 3.3, 1.43, 0)):
-            slab((w, d, .62), (x + ox, oy, .31), WALNUT, .04, .02)
-        slab((1.5, .03, .36), (x, -1.66, .33), CARD, .01, .005)
-        letters(label, .27, INK, move(x, -1.68, .33) @ STAND)
+def live(t):
+    """A small pill opens into a live update that keeps counting."""
+    table((0, 0, 1.35), 66, (-3.6, -14, 5.4))
+    p, inside, run = span(t, .08, .36), span(t, .3, .5), max(0, min(1, (t - .42) / .5))
+    w, h, z = mix(2.1, 6.2, p), mix(.8, 2.3, p), 1.75
+    panel(w, h, .3, (0, 0, z), EBONY, mix(.38, .62, p), .07)
+    front = -.158
+    for x in (-.62, .62):
+        slab((.3, .7, z - h / 2 + .12), (x, .1, (z - h / 2 + .12) / 2 + .1), BRASS, .06, .03)
+    slab((3.4, 1.3, .2), (0, .1, .1), WALNUT, .1, .04)
+    if inside < .1:
+        return
+    start = len(made)
+    tag = prism([(-.62, 0), (-.24, .42), (.62, .42), (.62, -.42), (-.24, -.42)], .09, MARIGOLD, .03)
+    cylinder(.09, .02, (-.3, 0, .1), EBONY, .004)
+    letters('%', .52, INK, move(.18, 0, .096))
+    place(start, move(-2.1, front, z + .22) @ STAND @ spin(-12, 'Z') @ Matrix.Scale(inside, 4))
+    letters('Drops and Deals', .47, CARD, move(-1.12, front, z + .42) @ STAND @ Matrix.Scale(inside, 4), 'LEFT')
+    letters('live now', .33, MARIGOLD, move(-1.12, front, z - .06) @ STAND @ Matrix.Scale(inside, 4), 'LEFT')
+    panel(5.0 * inside, .16, .04, (0, front, z - .66), GRAPHITE, .075 * inside, .01)
+    if run > .02:
+        length = max(.17, 5.0 * run)
+        panel(length, .16, .06, (-2.5 + length / 2, front - .02, z - .66), MARIGOLD, .075, .02)
 
-    def card(mat, at, tilt=0.0, roll=0.0):
-        start = len(made)
-        slab((2.1, 1.35, .06), (0, 0, 0), mat, .12, .015)
-        cylinder(.2, .03, (-.68, .25, .035), INK if mat is CARD else WALNUT, .005)
-        for i, w in enumerate((.95, .7)):
-            slab((w, .09, .02), (-.3 + w / 2, .32 - i * .24, .035), INK if mat is CARD else WALNUT, .03, .003)
-        place(start, move(*at) @ spin(tilt, 'Z') @ spin(roll, 'Y'))
 
-    card(CARD, (-1.75, .05, .17), 4)
-    card(CARD, (-1.72, .0, .25), -5)
-    card(MARIGOLD, (1.75, .05, .17), -3)
+def query(t):
+    """Out of everything on the server, only the pieces the screen asked for come over."""
+    table((0, 0, .7), 64)
+    slab((6.6, 2.3, .22), (0, 1.0, .11), WALNUT, .12, .04)
+    slab((6.6, 1.35, .22), (0, -1.45, .11), WALNUT, .12, .04)
+    letters('server', .34, CARD, move(-3.0, 1.0, .226), 'LEFT')
+    letters('app', .34, CARD, move(-3.0, -1.45, .226), 'LEFT')
+    asked = {(0, 1): 0, (2, 0): 1, (3, 1): 2}
     for i in range(3):
-        p = span(t, .1 + (2 - i) * .22, .44 + (2 - i) * .22)
-        x = mix(-1.75 + (i - 1) * .06, 1.75 + (i - 1) * .07, p)
-        card(MARIGOLD, (x, mix(.06, .02, p) + (i - 1) * .1, mix(.34 + i * .09, .26 + (2 - i) * .09, p) + math.sin(p * math.pi) * 2.1), mix((-8, 10, -4)[i], (5, -6, 3)[i], p), math.sin(p * math.pi) * 24)
-
-
-def saved(t):
-    """Two copies of one list disagree, then the wrong ones turn over."""
-    table((0, 0, .45), 70)
-    app, server = (1, 0, 0, 1, 1), (1, 1, 0, 1, 0)
-    for y, label, states in ((.98, 'server', server), (-.98, 'app', app)):
-        slab((6.6, 1.6, .22), (0, y, .11), WALNUT, .12, .04)
-        letters(label, .34, CARD, move(-3.0, y, .226), 'LEFT')
-        for i, state in enumerate(states):
-            x, flip = -1.3 + i * 1.02, 0.0
-            cylinder(.45, .02, (x, y, .225), EBONY, .004)
-            if label == 'app' and state != server[i]:
-                flip = span(t, .2 + (.3 if i == 4 else 0), .5 + (.3 if i == 4 else 0))
-            shown = 180 * (abs((0 if state else 1) - flip))
-            start = len(made)
-            cylinder(.4, .07, (0, 0, .036), MARIGOLD, .015)
-            cylinder(.4, .07, (0, 0, -.036), CARD, .015)
-            top = prism(heart(.42), .02, INK, .004)
-            top.location.z = .07
-            place(start, move(x, y, .31 + math.sin(flip * math.pi) * .95) @ spin(shown, 'X'))
+        cylinder(.42, .02, (-.6 + i * 1.3, -1.45, .225), EBONY, .004)
+    for col in range(5):
+        for row in range(2):
+            x, y = -1.3 + col * 1.02, .5 + row
+            cylinder(.42, .02, (x, y, .225), EBONY, .004)
+            i = asked.get((col, row))
+            if i is None:
+                cylinder(.37, .15, (x, y, .305), BOXWOOD, .03)
+                continue
+            p = span(t, .12 + i * .2, .46 + i * .2)
+            cylinder(.37, .15, (mix(x, -.6 + i * 1.3, p), mix(y, -1.45, p), .305 + math.sin(p * math.pi) * 1.25), MARIGOLD, .03)
 
 
 def faster(t):
-    """The same job, taking less and less of the clock."""
-    table((0, 0, 1.95), 60, (-3.4, -14.5, 5.4))
+    """The wait gets shorter, and so does the load on the device."""
+    table((.1, 0, 1.75), 57, (-3.4, -14.5, 5.4))
     start = len(made)
     turned([(0, -.3), (1.95, -.3), (2.1, -.2), (2.12, .1), (2.05, .24), (1.9, .27), (1.86, .2), (1.86, .1), (1.86, .1), (0, .1)], (0, 0, 0), STEEL, 2)
     turned([(0, .15), (1.86, .15)], (0, 0, 0), CARD, 0)
@@ -672,8 +666,14 @@ def faster(t):
                 [(0, 0), (r * .6, .0), (r * .6, .45), (r, .45), (r * 1.1, .5), (r * 1.1, .95), (r, 1), (0, 1)], STEEL)
     loop = mesh_from(bpy.ops.mesh.primitive_torus_add, STEEL, 'loop', major_radius=.36, minor_radius=.05, major_segments=64)
     loop.location = (0, 2.86, 0)
-    place(start, move(0, 0, 2.12) @ spin(78, 'X') @ spin(-6, 'Y'))
-    slab((2.6, 1.3, .2), (0, .1, .1), WALNUT, .1, .04)
+    place(start, move(-1.75, 0, 1.78) @ spin(78, 'X') @ spin(-6, 'Y') @ Matrix.Scale(.82, 4))
+    slab((2.2, 1.2, .2), (-1.75, .1, .1), WALNUT, .1, .04)
+    slab((3.7, 1.0, .62), (2.0, .1, .31), WALNUT, .08, .04)
+    for i, (label, first, last) in enumerate((('memory', .86, .42), ('CPU', .94, .34), ('battery', .78, .3))):
+        x, level = .82 + i * 1.18, mix(first, last, span(t, .16 + i * .12, .64 + i * .12))
+        panel(.74, 2.5, .12, (x, .2, 1.84), CARD, .12, .03)
+        panel(.5, 2.26 * level, .1, (x, .12, .73 + 1.13 * level), MARIGOLD, .08, .03)
+        letters(label, .29, CARD, move(x, -.405, .32) @ STAND)
 
 
 def flagged(t):
@@ -704,31 +704,28 @@ def flagged(t):
             tube([high(p * s / 14) for s in range(15)], .03, RED)
 
 
-def together(t):
-    """Four teams, one piece of work."""
-    table((0, 0, .3), 66, (-3.2, -11.5, 10.5))
-    size = 1.95
-
-    def outline(right, top, left, bottom):
-        half, pts = size / 2, []
-        for k, kind in enumerate((bottom, right, top, left)):
-            edge = [(-half, 0)]
-            if kind:
-                edge += [(.25 * math.cos(rad(a)), kind * (.17 + .25 * math.sin(rad(a)))) for a in range(222, -43, -12)]
-            for u, v in edge:
-                a = rad(90 * k)
-                px, py = u, -half - v
-                pts.append((px * math.cos(a) - py * math.sin(a), px * math.sin(a) + py * math.cos(a)))
-        return pts
-
-    pieces = (('product', -1, 1, CARD, (1, 0, 0, -1)), ('QA', 1, 1, BOXWOOD, (0, 0, -1, 1)), ('app', -1, -1, MARIGOLD, (-1, 1, 0, 0)), ('backend', 1, -1, WALNUT, (0, -1, 1, 0)))
-    for i, (label, sx, sy, mat, tabs) in enumerate(pieces):
-        p = span(t, .08 + i * .13, .46 + i * .15)
-        start = len(made)
-        prism(outline(*tabs), .3, mat, .025)
-        letters(label, .36, CARD if mat is WALNUT else INK, move(0, 0, .304))
-        far = 1 - p
-        place(start, move(sx * (size / 2 + .006 + far * 1.05), sy * (size / 2 + .006 + far * .8), far * (.25 + .15 * i)) @ spin(far * (16, -20, -14, 22)[i], 'Z'))
+def agents(t):
+    """Open questions go in, an agent works on them, and they come out answered."""
+    table((.1, 0, 1.0), 54, (-4.6, -13.5, 6.4))
+    slab((8.6, 1.5, .34), (0, 0, .17), WALNUT, .1, .05)
+    slab((8.3, 1.15, .06), (0, 0, .36), RUBBER, .02, .01)
+    busy = False
+    for i in range(3):
+        x = mix(-1.35 - i * 1.15, 3.55 - i * 1.15, max(0, min(1, (t - .06) / .84)))
+        busy = busy or abs(x) < .75
+        done = x > 0
+        slab((.84, .84, .84), (x, 0, .82), MARIGOLD if done else CARD, .1, .05)
+        if done:
+            tick = prism([(-.25, .02), (-.17, .1), (-.06, -.02), (.19, .24), (.27, .16), (-.06, -.18)], .03, INK, .004)
+            tick.matrix_world = move(x, -.42, .8) @ STAND
+        else:
+            letters('?', .62, RED, move(x, -.425, .82) @ STAND)
+    for y in (-.72, .72):
+        slab((1.7, .16, 1.7), (0, y, .85), EBONY, .05, .03)
+    slab((1.9, 1.75, .22), (0, 0, 1.76), EBONY, .1, .05)
+    letters('agent', .46, CARD, move(0, -.805, .98) @ STAND)
+    cylinder(.2, .12, (0, 0, 1.93), BRASS, .02)
+    ball(.17, (0, 0, 2.05), LAMP if busy else GRAPHITE)
 
 
 def forms(t):
@@ -908,7 +905,7 @@ def sequence(build, count):
 
 jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, fall, farm, chat, chess)}
 jobs['turn'] = lambda: sequence(turn, 95)
-for act in (calendar, session, saved, faster, flagged, together, forms, payment, release, locked):
+for act in (live, calendar, faster, query, flagged, agents, forms, payment, release, locked):
     jobs[act.__name__] = lambda f=act: sequence(f, 59)
 for name, job in jobs.items():
     if not only or name in only:

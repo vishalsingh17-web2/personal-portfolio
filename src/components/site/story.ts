@@ -5,14 +5,14 @@ export interface Story { title: string; text: string; scene: string }
 
 export const work: Record<string, { lead: string; stories: Story[] }> = {
   'Best Buy': {
-    lead: 'I build features for the React Native app that millions of Best Buy customers use.',
+    lead: 'I build features for the Best Buy app, which serves more than 50 million users.',
     stories: [
-      { scene: 'calendar', title: 'Events that land in your calendar', text: 'Save an event in the app and it drops into your own calendar, and a reminder rings when it is due. I took it from requirements to production, with the native side in Swift and Kotlin.' },
-      { scene: 'session', title: 'A logout that really logs out', text: 'Old session data was hanging around after logout. I fixed the handoff between native code and JavaScript, so guests and signed-in shoppers only ever see their own data.' },
-      { scene: 'saved', title: 'Saved items that stay saved', text: 'The app and the server sometimes disagreed about what you had saved. I traced it to failing GraphQL queries and fixed how the cache resets, so the two match.' },
-      { scene: 'faster', title: 'Less time on the clock', text: 'I work on performance too: finding what slows the app down and bringing the wait down.' },
-      { scene: 'flagged', title: 'Problems that reach the right people', text: 'When I spot a problem I flag it, explain it, and take it to the teams who need to know.' },
-      { scene: 'together', title: 'At home in more than one team', text: 'I adapt to whichever team the work needs. With product, QA and backend I cleared up what guest users should get before anyone started building.' },
+      { scene: 'live', title: 'Deals that update as they happen', text: 'I built Live Activities and Dynamic Island support for Drops and Deals, so shoppers can follow one without opening the app.' },
+      { scene: 'calendar', title: 'Events in your own calendar', text: 'Save an event in the app and it goes into your phone’s calendar, with a reminder. I wrote the native side for iOS and Android.' },
+      { scene: 'faster', title: 'Faster, and lighter on the phone', text: 'I cut load times and unnecessary re-renders, and worked on memory, CPU and battery use.' },
+      { scene: 'query', title: 'Only the data a screen needs', text: 'I write and tune GraphQL queries so the app stops fetching things it will not show.' },
+      { scene: 'flagged', title: 'Raising problems early', text: 'When I spot a problem I flag it, explain it, and work through it with product, QA or backend.' },
+      { scene: 'agents', title: 'AI agents for routine work', text: 'I design and deploy agent workflows that help developers troubleshoot and take over everyday engineering tasks.' },
     ],
   },
   'Affinsys AI': {

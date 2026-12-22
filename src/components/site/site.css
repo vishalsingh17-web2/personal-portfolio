@@ -24,7 +24,7 @@ html[data-view="site"] body { position: static; width: auto; height: auto; overf
 .rise > span { display: block; }
 
 /* Opening */
-.opening { position: relative; height: 300vh; }
+.opening { position: relative; height: 380vh; }
 .opening[data-still="true"] { height: 100vh; }
 .opening-stage { position: sticky; top: 0; height: 100vh; min-height: 620px; overflow: hidden; display: grid; align-items: center; }
 .opening-stage > * { grid-area: 1 / 1; }
@@ -47,7 +47,7 @@ html[data-view="site"] body { position: static; width: auto; height: auto; overf
 /* Work: each statement holds the screen with the scene that acts it out. */
 .job-head { padding: 90px 0 40px; }
 .job-head header { display: grid; grid-template-columns: 7fr 5fr; gap: 40px; align-items: end; padding-top: 40px; border-top: 1px solid var(--s-line); }
-.act { position: relative; height: 140vh; }
+.act { position: relative; height: 200vh; }
 .act + .act { margin-top: -20vh; }
 .act-stage { position: sticky; top: 0; height: 100vh; min-height: 560px; display: grid; grid-template-columns: 5fr 8fr; gap: 24px; align-items: center; padding-top: var(--nav); }
 .act-text { position: relative; z-index: 1; }

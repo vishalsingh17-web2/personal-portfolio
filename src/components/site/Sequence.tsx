@@ -24,6 +24,7 @@ export function Sequence({ name, count, width, height, progress, still, classNam
     const decoding = new Set<number>()
     const abort = new AbortController()
     let current = -1
+    let position = 0
     let drawn = -1
     let near = false
     let forward = true
@@ -32,9 +33,29 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       return ahead <= AHEAD && ahead >= -BEHIND
     }
 
+    // Between two frames both are mixed, so slow playback has no visible steps.
     const draw = () => {
+      const low = Math.floor(position)
+      const a = frames.get(low)
+      const b = frames.get(low + 1)
+      const share = position - low
+      if (a && (b || share < 0.01)) {
+        if (drawn === position) return
+        drawn = position
+        context.clearRect(0, 0, width, height)
+        context.globalAlpha = 1 - share
+        context.drawImage(a, 0, 0, width, height)
+        if (b && share >= 0.01) {
+          context.globalCompositeOperation = 'lighter'
+          context.globalAlpha = share
+          context.drawImage(b, 0, 0, width, height)
+          context.globalCompositeOperation = 'source-over'
+        }
+        context.globalAlpha = 1
+        return
+      }
       let best = -1
-      for (const index of frames.keys()) if (best < 0 || Math.abs(index - current) < Math.abs(best - current)) best = index
+      for (const index of frames.keys()) if (best < 0 || Math.abs(index - position) < Math.abs(best - position)) best = index
       const frame = frames.get(best)
       if (!frame || best === drawn) return
       drawn = best
@@ -63,8 +84,9 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       for (let step = 0; step <= AHEAD; step++) for (const index of [current + step, current - step]) if (wanted(index)) void decode(index)
     }
     show.current = value => {
-      const next = still ?? Math.round(Math.min(1, Math.max(0, value)) * (count - 1))
-      if (next === current) return
+      position = still ?? Math.min(1, Math.max(0, value)) * (count - 1)
+      const next = Math.round(position)
+      if (next === current) return draw()
       forward = next > current
       current = next
       update()

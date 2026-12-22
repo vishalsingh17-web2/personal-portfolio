@@ -1,6 +1,6 @@
 // Emphasis only wraps exact substrings. The source sentences remain untouched.
 const impactPhrases = [
-  'millions of Best Buy customers', 'millions of users', 'reduced feature development time',
+  '50M+ users', 'reducing load times', 'reduced feature development time',
   'end to end', 'from scratch', 'cross-platform', 'release readiness',
   'secure, multi-user', 'real-time', '99.25% accuracy', '60%',
   'role-based access control', 'automatic transaction sync', 'remote motor-pump control',
@@ -8,9 +8,8 @@ const impactPhrases = [
   'authentication, rate limiting', 'storage quota management', 'drag-and-drop uploads',
 ]
 const technicalPhrases = [
-  'React Native', 'Nx monorepo', 'TypeScript', 'GraphQL', 'native calendar support',
-  'native modules', 'Turbo Modules', 'Swift and Kotlin', 'native-to-JS',
-  'session-aware cache reset', 'cache reset and invalidation', 'guest-user regressions',
+  'React Native', 'Nx monorepo', 'Dynamic Island and Live Activities', 'native calendar handlers', 'Android Widgets', 'agentic workflows', 'dependency analysis tools', 'TypeScript', 'GraphQL', 
+  'Turbo Modules',
   'backend-driven form builder', 'JSON rendering', 'Strategy pattern',
   'GitHub Actions and Fastlane', 'CI/CD', 'Frida detection and SSL pinning',
   'internationalization', 'Vision Camera and ML Kit', 'OTA updates',

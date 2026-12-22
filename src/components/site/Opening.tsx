@@ -4,7 +4,7 @@ import { track } from '@vercel/analytics'
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import { personalInfo } from '@/data/portfolio-data'
 import { Sequence } from './Sequence'
-import { useProgress, useStill } from './scroll'
+import { usePaced, useProgress, useStill } from './scroll'
 
 const ease = [0.2, 0.8, 0.2, 1] as const
 const enter = (delay: number) => ({ initial: { opacity: 0, y: 28 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay, ease } })
@@ -12,8 +12,10 @@ const enter = (delay: number) => ({ initial: { opacity: 0, y: 28 }, animate: { o
 // The phone turns from its back to its lit screen, ending where the Mobile view begins.
 export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => void; onPhoneIntent: () => void }) {
   const still = useStill()
-  const [ref, progress] = useProgress<HTMLElement>(['start start', 'end end'])
-  const turn = useTransform(progress, [0.02, 0.72], [0, 1], { ease: easeInOut })
+  const [ref, scrolled] = useProgress<HTMLElement>(['start start', 'end end'])
+  // Everything here shares one pace, so the words, the phone and its turn stay together.
+  const progress = usePaced(scrolled, 3.4, 1000)
+  const turn = useTransform(progress, [0.02, 0.76], [0, 1])
   const phoneX = useTransform(progress, [0, 0.5], ['25vw', '0vw'], { ease: easeInOut })
   const phoneY = useTransform(progress, [0, 0.5], ['3vh', '1.5vh'], { ease: easeInOut })
   const phoneScale = useTransform(progress, [0, 0.8], [1.12, 0.94], { ease: easeInOut })
