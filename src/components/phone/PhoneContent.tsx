@@ -96,6 +96,7 @@ function HomeScreen({ navigate, isDesktop }: { navigate: (screen: Screen) => voi
       {!isDesktop && <Group>
         <button className="ios-profile" onClick={() => navigate('about')} aria-label="View profile">
           <div><span className="ios-eyebrow">MOBILE & WEB DEVELOPMENT</span><h2>{personalInfo.name}</h2><p>{personalInfo.title}</p></div>
+          <img src="/models/hero/device-back.webp" className="ios-profile-device" alt="" width="100" height="130" />
           <ChevronRight className="ios-chevron" size={20} />
         </button>
         <div className="ios-profile-footer"><MapPin size={13} /><span>{personalInfo.location}</span></div>
@@ -255,7 +256,7 @@ export interface PhoneContentHandle {
   openProjects: () => void
 }
 
-export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean }>(function PhoneContent({ isDesktop = false }, ref) {
+export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean; onScreenChange?: (screen: Screen) => void }>(function PhoneContent({ isDesktop = false, onScreenChange }, ref) {
   const [currentScreen, setCurrentScreen] = useState<Screen>('home')
   const [direction, setDirection] = useState(1)
   const currentScreenRef = useRef<Screen>('home')
@@ -263,6 +264,7 @@ export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean
   const reduceMotion = useReducedMotion()
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => { window.history.replaceState({ screen: 'home' }, '') }, [])
+  useEffect(() => { onScreenChange?.(currentScreen) }, [currentScreen, onScreenChange])
   const navigate = (screen: Screen) => {
     if (currentScreenRef.current === screen) return
     haptic(10)

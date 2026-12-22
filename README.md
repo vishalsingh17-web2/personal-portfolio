@@ -1,18 +1,19 @@
 # Vishal's Portfolio
 
-An interactive developer portfolio built as an iOS-style experience. On desktop, a 3D iPhone renders in WebGL with the portfolio navigable inside it. On mobile, the phone UI fills the screen directly.
+An interactive developer portfolio built as an iOS-style experience. On desktop, a 3D phone renders in WebGL with the portfolio navigable inside it. On mobile, the phone UI fills the screen directly.
 
 ## Tech Stack
 
 - **React 19** + **TypeScript** + **Vite**
-- **Three.js** / **React Three Fiber** / **@react-three/drei** — 3D phone model (procedural geometry, no GLTF)
+- **Three.js** / **React Three Fiber** — 3D phone, modelled in Blender and loaded as an optimized GLB
 - **Framer Motion** — page transitions, spring animations, micro-interactions
 - **Tailwind CSS** + **Radix UI** — styling and primitives
 - **Vercel Analytics** — usage tracking
 
 ## Features
 
-- 3D iPhone 16 Pro model with realistic titanium frame, dynamic island, camera bump and side buttons
+- Original 3D phone with a titanium frame, polished edges, antenna bands and side buttons
+- Flat CSS phone with the same content when WebGL or the 3D files are unavailable
 - Interactive HTML overlay (portfolio content) synchronized with the 3D phone geometry
 - Mouse-tracked spotlight and phone motion on desktop; rendering settles when idle and pauses in hidden tabs
 - Lightweight CSS star field background
@@ -40,6 +41,14 @@ Build for production (includes a check that 3D dependencies stay out of the mobi
 ```bash
 pnpm build
 pnpm preview
+```
+
+## 3D model
+
+`blender/build_device.py` generates everything 3D: `blender/device.blend`, the desktop model in `public/models/hero/hero-device.glb` and the mobile still in `public/models/hero/device-back.webp`. Edit the script and rerun it with Blender 5.3 rather than editing the outputs by hand, because it overwrites them. On macOS:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_device.py
 ```
 
 ## Customisation
