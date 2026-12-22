@@ -24,6 +24,7 @@ only = (option('--only') or '').split(',') if option('--only') else None
 draft = option('--draft')
 steps = int(option('--steps') or 0)
 missing = '--missing' in argv
+STILL, QUALITY = 0.05, 87  # how much noise still counts as not moving; WebP quality
 OUT = draft or os.path.join(ROOT, 'public/images')
 os.makedirs(OUT, exist_ok=True)
 rad = math.radians
@@ -846,6 +847,13 @@ def clear():
             shapes.remove(shape)
 
 
+def blur(values, reach):
+    for axis in (0, 1):
+        total = np.cumsum(np.pad(values, [(reach + 1, reach) if i == axis else (0, 0) for i in (0, 1)], 'edge'), axis, np.float64)
+        values = (np.take(total, range(2 * reach + 1, total.shape[axis]), axis) - np.take(total, range(total.shape[axis] - 2 * reach - 1), axis)) / (2 * reach + 1)
+    return values
+
+
 def tidy(path, quality=70):
     """Smooths the shadow and drops its faint outer haze. Render noise in there triples the file size."""
     image = bpy.data.images.load(path)
@@ -856,12 +864,6 @@ def tidy(path, quality=70):
     alpha = pixels[..., 3]
     shadow = ((pixels[..., :3].max(2) < 0.05) & (alpha < 0.85)).astype(np.float32)
 
-    def blur(values, reach):
-        for axis in (0, 1):
-            total = np.cumsum(np.pad(values, [(reach + 1, reach) if i == axis else (0, 0) for i in (0, 1)], 'edge'), axis, np.float64)
-            values = (np.take(total, range(2 * reach + 1, total.shape[axis]), axis) - np.take(total, range(total.shape[axis] - 2 * reach - 1), axis)) / (2 * reach + 1)
-        return values
-
     soft, weight = alpha * shadow, shadow
     for _ in range(3):
         soft, weight = blur(soft, 5), blur(weight, 5)
@@ -871,6 +873,50 @@ def tidy(path, quality=70):
     image.pixels.foreach_set(pixels.ravel())
     image.save(filepath=path, quality=quality)
     bpy.data.images.remove(image)
+
+
+def steady(folder, reach=8):
+    """Surfaces that do not move get the same pixels in every frame. Render noise differs from frame to frame,
+    which shows as shimmer once the frames play; each pixel is averaged over its neighbours in time for as long
+    as the area around it stays put."""
+    paths = sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.endswith('.webp'))
+    raw = []
+    for path in paths:
+        image = bpy.data.images.load(path)
+        w, h = image.size
+        pixels = np.empty(w * h * 4, np.float32)
+        image.pixels.foreach_get(pixels)
+        pixels = pixels.reshape(h, w, 4)
+        pixels[..., :3] *= pixels[..., 3:]
+        raw.append(pixels)
+        bpy.data.images.remove(image)
+    same = {}
+
+    def likeness(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in same:
+            moved = blur(np.abs(raw[i] - raw[j]).max(2), 3)
+            same[key] = np.exp(-(moved / STILL) ** 4).astype(np.float32)
+        return same[key]
+
+    for i, path in enumerate(paths):
+        total, count = raw[i].copy(), np.ones((h, w), np.float32)
+        for step in (1, -1):
+            keep = np.ones((h, w), np.float32)
+            for j in range(i + step, i + step * (reach + 1), step):
+                if not 0 <= j < len(raw):
+                    break
+                keep = np.minimum(keep, likeness(i, j))
+                total += raw[j] * keep[..., None]
+                count += keep
+        total /= count[..., None]
+        total[..., :3] /= np.maximum(total[..., 3:], 1e-4)
+        image = bpy.data.images.load(path)
+        image.pixels.foreach_set(np.clip(total, 0, 1).ravel())
+        image.save(filepath=path, quality=QUALITY)
+        bpy.data.images.remove(image)
+        for key in [k for k in same if k[0] < i]:
+            del same[key]
 
 
 def render(path, transparent, samples):
@@ -901,6 +947,7 @@ def sequence(build, count):
         clear()
         build(i / ((steps or count) - 1))
         render(os.path.join(folder, f'{i:02d}.webp'), True, 24)
+    steady(folder)
 
 
 jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, fall, farm, chat, chess)}

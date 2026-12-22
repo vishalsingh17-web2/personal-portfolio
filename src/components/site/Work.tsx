@@ -39,7 +39,7 @@ function Act({ story }: { story: Story }) {
   const textY = useTransform(progress, [0.05, 0.3, 0.7, 0.95], [90, 0, 0, -60], settle)
   const textOpacity = useTransform(progress, [0.1, 0.26, 0.76, 0.92], [0, 1, 1, 0])
   const sceneY = useTransform(progress, [0.04, 0.3, 0.7, 1], ['9%', '0%', '0%', '-9%'], settle)
-  const sceneScale = useTransform(progress, [0.04, 0.3, 0.7, 1], [0.92, 1, 1.01, 1.04], settle)
+  const sceneScale = useTransform(progress, [0.04, 0.3, 0.7, 1], [0.92, 1, 1, 1.04], settle)
   return (
     <article ref={ref} className="act">
       <div className="act-stage">
