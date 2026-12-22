@@ -66,6 +66,7 @@ export default function HeroWithPhone({ onViewChange }: { onViewChange: (view: V
       />
 
       <StarField />
+      <div className="dusk" aria-hidden="true" />
 
       <main className="site-wrap phone-view-grid">
         <motion.div {...rise(0.2)} className="phone-view-intro">

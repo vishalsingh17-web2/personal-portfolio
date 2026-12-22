@@ -15,7 +15,7 @@
       const wide = matchMedia('(min-width: 1024px)')
       const loadFonts = () => {
         if (!wide.matches || document.getElementById('site-fonts')) return
-        document.head.insertAdjacentHTML('beforeend', '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link id="site-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Figtree:wght@400..600&display=swap">')
+        document.head.insertAdjacentHTML('beforeend', '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link id="site-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..700&display=swap">')
       }
       loadFonts()
       wide.addEventListener('change', loadFonts)

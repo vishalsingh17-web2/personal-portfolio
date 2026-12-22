@@ -1,10 +1,11 @@
-"""Renders the pictures on the desktop page from blender/device.blend.
+"""Renders the desktop page's pictures and scroll sequences from blender/device.blend.
 
 Run from the repository root, after build_device.py:
-  Blender --background --python blender/build_scenes.py -- [--only name,name] [--draft out_dir]
+  Blender --background --python blender/build_scenes.py -- [--only name,name] [--draft out_dir] [--steps n]
 
-Everything is in Blender space: x right, y away from the camera, z up. The ground only catches
-shadows, so each picture sits on whatever colour the page gives it.
+Everything is in Blender space: x right, y away from the camera, z up. Every scene shares one
+light: a warm dusk strip behind on the right and a cool one on the left, against near black.
+Stills are full pictures. Sequences are transparent frames that the page plays as it scrolls.
 """
 import math
 import os
@@ -19,9 +20,11 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 option = lambda name: argv[argv.index(name) + 1] if name in argv else None
 only = (option('--only') or '').split(',') if option('--only') else None
 draft = option('--draft')
+steps = int(option('--steps') or 0)
 OUT = draft or os.path.join(ROOT, 'public/images')
 os.makedirs(OUT, exist_ok=True)
 rad = math.radians
+DW, DH, DR = 2.8665, 6.174, 0.441  # the display, as in build_device.py
 
 bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, 'blender/device.blend'))
 scene = bpy.context.scene
@@ -37,7 +40,7 @@ for obj in [rig, *rig.children]:
         c.objects.unlink(obj)
     phone.objects.link(obj)
 display = next((o for o in phone.objects if o.name.startswith('display')), None)
-# A bright studio would wash the screen out, so its glass barely reflects.
+# Strong rim lights would wash the screen out, so its glass barely reflects.
 display.active_material.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.08
 
 camera = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
@@ -45,9 +48,11 @@ scene.collection.objects.link(camera)
 scene.camera = camera
 
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 48 if draft else 256
-scene.cycles.use_denoising = True
-scene.view_settings.view_transform = 'Khronos PBR Neutral'
+scene.cycles.use_denoising = scene.cycles.denoising_use_gpu = True
+scene.render.use_persistent_data = True
+scene.cycles.film_transparent_glass = True
+scene.view_settings.view_transform = 'AgX'
+scene.view_settings.look = 'AgX - Medium High Contrast'
 prefs = bpy.context.preferences.addons['cycles'].preferences
 try:
     prefs.compute_device_type = 'METAL'
@@ -57,41 +62,92 @@ try:
     scene.cycles.device = 'GPU'
 except Exception as error:
     print('GPU rendering unavailable:', error)
-scene.render.image_settings.file_format = 'WEBP'
-scene.render.image_settings.color_mode = 'RGBA'
-scene.render.image_settings.quality = 86
-scene.render.film_transparent = True
-sky = scene.world.node_tree.nodes['Background'].inputs
-sky['Color'].default_value, sky['Strength'].default_value = (1, 1, 1, 1), 0.55
+
+# The sky: a dusk glow on the horizon that fades to the page's own near black.
+tree = scene.world.node_tree
+sky = tree.nodes['Background']
+sky.inputs['Strength'].default_value = 1
+where, split = tree.nodes.new('ShaderNodeTexCoord'), tree.nodes.new('ShaderNodeSeparateXYZ')
+glow = tree.nodes.new('ShaderNodeValToRGB')
+tree.links.new(where.outputs['Generated'], split.inputs[0])
+above = tree.nodes.new('ShaderNodeMath')
+above.operation = 'ABSOLUTE'
+tree.links.new(split.outputs['Z'], above.inputs[0])
+tree.links.new(above.outputs[0], glow.inputs['Fac'])
+tree.links.new(glow.outputs['Color'], sky.inputs['Color'])
+NIGHT = (0.0009, 0.0021, 0.0060)
+glow.color_ramp.interpolation = 'EASE'
+glow.color_ramp.elements.new(0.055)
+glow.color_ramp.elements[2].position = 0.21
 
 
-def material(name, hex_color, roughness=0.42, metallic=0.0, emit=0.0):
-    """Soft toy plastic unless told otherwise."""
+def horizon(color, strength=1.0):
+    for element, amount in zip(glow.color_ramp.elements, (strength, strength * 0.3, 0)):
+        element.color = tuple(n + c * amount for n, c in zip(NIGHT, color)) + (1,)
+
+
+WARM, COOL, PLAIN = (1.0, 0.42, 0.16), (0.16, 0.42, 1.0), (1.0, 0.93, 0.86)
+
+
+def linear(hex_color):
     channel = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-    rgb = [channel(int(hex_color[i:i + 2], 16) / 255) for i in (0, 2, 4)]
+    return tuple(channel(int(hex_color[i:i + 2], 16) / 255) for i in (0, 2, 4)) + (1,)
+
+
+def material(name, hex_color, roughness=0.4, metallic=0.0, emit=0.0, grain=0.0, scale=60, **extra):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (*rgb, 1)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    b = nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = linear(hex_color)
     b.inputs['Metallic'].default_value = metallic
     b.inputs['Roughness'].default_value = roughness
     if emit:
-        b.inputs['Emission Color'].default_value = (*rgb, 1)
+        b.inputs['Emission Color'].default_value = linear(hex_color)
         b.inputs['Emission Strength'].default_value = emit
+    for key, value in extra.items():
+        b.inputs[key.replace('_', ' ')].default_value = value
+    if grain:  # Fine surface wear, so nothing looks moulded from plastic.
+        noise, bump = nodes.new('ShaderNodeTexNoise'), nodes.new('ShaderNodeBump')
+        noise.inputs['Scale'].default_value, noise.inputs['Detail'].default_value = scale, 8
+        bump.inputs['Strength'].default_value, bump.inputs['Distance'].default_value = grain, 0.02
+        links.new(noise.outputs['Fac'], bump.inputs['Height'])
+        links.new(bump.outputs['Normal'], b.inputs['Normal'])
+        ramp = nodes.new('ShaderNodeMapRange')
+        ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = roughness * 0.75, min(1, roughness * 1.3)
+        links.new(noise.outputs['Fac'], ramp.inputs['Value'])
+        links.new(ramp.outputs['Result'], b.inputs['Roughness'])
     return m
 
 
-WHITE = material('white', 'f6f4ef')
-INK = material('ink', '1b2140', 0.35)
-BLUE = material('blue', '0080f5')
-SKY = material('sky', '7cc4ff')
-YELLOW = material('yellow', 'ffc21f')
-CORAL = material('coral', 'ff5a3c')
-GREEN = material('green', '1fae62')
-LEAF = material('leaf', '35b04a', 0.38)
-SOIL = material('soil', '4a2f22', 0.95)
-GOLD = material('gold', 'ffc53d', 0.24, 0.85)
-STEEL = material('steel', 'c9ced6', 0.28, 1)
+FLOOR = material('floor', '0b0d12', 0.34, grain=0.12, scale=9)
+ALUMINIUM = material('aluminium', '8d9299', 0.34, 1, grain=0.05, scale=240)
+GRAPHITE = material('graphite', '2b2e34', 0.38, 1, grain=0.05, scale=240)
+GOLD = material('gold', 'd9a441', 0.24, 1, grain=0.08, scale=30)
+SILVER = material('silver', 'b9bcc2', 0.22, 1, grain=0.08, scale=30)
+RUBBER = material('rubber', '0c0d10', 0.55)
+EBONY = material('ebony', '0b0a0a', 0.2, grain=0.04, scale=40, Coat_Weight=0.6)
+IVORY = material('ivory', 'd8c7a6', 0.3, grain=0.04, scale=40, Coat_Weight=0.4)
+SOIL = material('soil', '1d120b', 0.95, grain=1.0, scale=26)
+LEAF = material('leaf', '2f7a2c', 0.4, grain=0.25, scale=14, Subsurface_Weight=0.2, Subsurface_Scale=0.06)
+BOARD = material('board', '0a1f1a', 0.35, Coat_Weight=0.5)
+GLASS = material('glass', '7fb0ff', 0.28, Transmission_Weight=0.82, IOR=1.35)
+GLOW_BLUE = material('glow blue', '1f7dff', emit=2.2)
+GLOW_WARM = material('glow warm', 'ff5a1c', emit=1.25)
+WALLPAPER = material('wallpaper', '000000', 0.3)
+GLOW_WHITE = material('glow white', 'dfe9ff', emit=1.3)
+
+# The phone's own dusk, for the work sequences.
+tree = WALLPAPER.node_tree
+place_, fade = tree.nodes.new('ShaderNodeTexCoord'), tree.nodes.new('ShaderNodeValToRGB')
+axis = tree.nodes.new('ShaderNodeSeparateXYZ')
+tree.links.new(place_.outputs['Generated'], axis.inputs[0])
+tree.links.new(axis.outputs['Y'], fade.inputs['Fac'])
+tree.links.new(fade.outputs['Color'], tree.nodes['Principled BSDF'].inputs['Emission Color'])
+tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1
+fade.color_ramp.elements[0].color, fade.color_ramp.elements[1].color = (0.20, 0.035, 0.008, 1), (0.002, 0.006, 0.022, 1)
+fade.color_ramp.elements[1].position = 0.75
+fade.color_ramp.elements.new(0.32).color = (0.030, 0.014, 0.030, 1)
 
 made = []
 
@@ -152,27 +208,36 @@ def pose(at, x=0, y=0, z=0):
 
 
 
-def light(at, w, h, watts, target=(0, 0, 1)):
+
+
+def light(at, w, h, watts, color=PLAIN, target=(0, 0, 1)):
     data = bpy.data.lights.new('light', 'AREA')
-    data.shape, data.size, data.size_y, data.energy = 'RECTANGLE', w, h, watts
+    data.shape, data.size, data.size_y, data.energy, data.color = 'RECTANGLE', w, h, watts, color
     obj = keep(bpy.data.objects.new('light', data))
     obj.location = at
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat('-Z', 'Y').to_euler()
+    obj.visible_camera = obj.visible_transmission = False
 
 
-def room():
-    """One sunny window from the upper left, the same in every picture."""
-    ground = mesh_from(bpy.ops.mesh.primitive_plane_add, WHITE, 'ground', size=200)
-    ground.is_shadow_catcher = True
-    light((-7, -5, 11), 3.5, 3.5, 1500)
-    light((8, -6, 5), 5, 6, 260)
-    light((3, 8, 8), 7, 2, 420)
+def dusk(target=(0, 0, 1), power=1.0, sky_color=(0.36, 0.075, 0.022)):
+    horizon(sky_color)
+    light((5.5, 6.5, 4.5), 1.6, 8, 1500 * power, WARM, target)
+    light((-6.5, 3.5, 4), 1.2, 7, 700 * power, COOL, target)
+    light((-2, -5, 9), 5, 3, 420 * power, PLAIN, target)
 
 
-def view(at, target, lens, size=(1440, 1080)):
+def floor():
+    mesh_from(bpy.ops.mesh.primitive_plane_add, FLOOR, 'floor', size=4000)
+
+
+def view(at, target, lens, size, focus=None, fstop=2.8, shift=0.0):
     camera.location = at
     camera.rotation_euler = (Vector(target) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
-    camera.data.lens = lens
+    camera.data.lens, camera.data.shift_x = lens, shift
+    camera.data.dof.use_dof = focus is not None
+    if focus is not None:
+        camera.data.dof.focus_distance = (Vector(focus) - Vector(at)).length
+        camera.data.dof.aperture_fstop = fstop
     scene.render.resolution_x, scene.render.resolution_y = size
 
 
@@ -180,35 +245,26 @@ def screen(name):
     display.hide_render = name is None
     if name:
         tex = next(n for n in display.active_material.node_tree.nodes if n.type == 'TEX_IMAGE')
-        tex.image = bpy.data.images.load(os.path.join(ROOT, f'blender/screens/{name}.png'))
+        tex.image = bpy.data.images.load(os.path.join(ROOT, f'blender/screens/{name}.png'), check_existing=True)
 
 
-def place(objects, matrix):
-    """Moves a finished prop, built around the origin, into the scene."""
+def place(start, matrix):
+    """Moves everything made since `start` into position."""
     bpy.context.view_layer.update()
-    for obj in objects:
+    for obj in made[start:]:
         obj.matrix_world = matrix @ obj.matrix_world
 
 
-def prop(build):
-    def placed(matrix=Matrix(), **kw):
-        start = len(made)
-        build(**kw)
-        place(made[start:], matrix)
-    return placed
+def spin(degrees, axis):
+    return Matrix.Rotation(rad(degrees), 4, axis)
 
 
-def cylinder(radius, depth, at, mat, x=0, y=0, bevel=0.05):
-    obj = mesh_from(bpy.ops.mesh.primitive_cylinder_add, mat, 'cylinder', radius=radius, depth=depth, vertices=96,
-                    location=at, rotation=(rad(x), rad(y), 0))
-    return soften(obj, bevel)
+def move(x, y, z):
+    return Matrix.Translation((x, y, z))
 
 
-def ball(radius, at, mat):
-    obj = mesh_from(bpy.ops.mesh.primitive_uv_sphere_add, mat, 'ball', segments=64, ring_count=32, radius=radius, location=at)
-    for p in obj.data.polygons:
-        p.use_smooth = True
-    return obj
+def cylinder(radius, depth, at, mat, bevel=0.03, vertices=96):
+    return soften(mesh_from(bpy.ops.mesh.primitive_cylinder_add, mat, 'cylinder', radius=radius, depth=depth, vertices=vertices, location=at), bevel)
 
 
 def tube(points, radius, mat):
@@ -223,282 +279,324 @@ def tube(points, radius, mat):
     return keep(bpy.data.objects.new('tube', curve))
 
 
-def panel(w, h, depth, at, mat, radius=0.2, bevel=0.05):
+def turned(profile, at, mat, smooth=2):
+    """A lathe-turned piece. Repeat a point in the profile to keep an edge crisp."""
+    mesh = bpy.data.meshes.new('turned')
+    mesh.from_pydata([(r, 0, z) for r, z in profile], [(i, i + 1) for i in range(len(profile) - 1)], [])
+    mesh.materials.append(mat)
+    obj = keep(bpy.data.objects.new('turned', mesh))
+    obj.location = at
+    if smooth:
+        sub = obj.modifiers.new('curve', 'SUBSURF')
+        sub.levels = sub.render_levels = smooth
+    s = obj.modifiers.new('spin', 'SCREW')
+    s.steps = s.render_steps = 128
+    s.use_smooth_shade, s.use_normal_calculate, s.use_merge_vertices = True, True, True
+    return obj
+
+
+def panel(w, h, depth, at, mat, radius=0.16, bevel=0.03):
     """A slab that stands up and faces the camera."""
     obj = slab((w, h, depth), (0, 0, 0), mat, radius, bevel)
     obj.matrix_world = pose(at, x=90)
     return obj
 
 
-@prop
-def character(tilt=0):
-    """The site's mascot: the portfolio phone, wearing headphones. Stands on the origin."""
-    m = Matrix.Translation((0, 0, 3.22))
-    device(m)
-    for side in (-1, 1):
-        cylinder(0.74, 0.34, (side * 1.78, 0, 4.5), CORAL, y=90, bevel=0.12)
-        cylinder(0.6, 0.3, (side * 1.98, 0, 4.5), WHITE, y=90, bevel=0.1)
-        tube([(side * 1.98, 0, 4.9), (side * 2.02, 0, 5.4), (side * 1.94, 0, 5.8)], 0.075, STEEL)
-    arc = [(1.98 * math.cos(rad(a)), 0, 5.55 + 1.55 * math.sin(rad(a))) for a in range(0, 181, 12)]
-    tube(arc, 0.15, CORAL)
+ease = lambda t: (lambda c: c * c * (3 - 2 * c))(max(0.0, min(1.0, t)))
+span = lambda t, a, b: ease((t - a) / (b - a))
+mix = lambda a, b, t: a + (b - a) * t
+
+WIDE = (2000, 1250)
 
 
-KNIGHT = [(-.62, 0), (.66, 0), (.66, .2), (.52, .5), (.56, 1.0), (.62, 1.5), (.52, 2.0), (.28, 2.36), (.1, 2.5), (.02, 2.82),
-          (-.14, 2.56), (-.38, 2.42), (-.62, 2.12), (-.98, 1.72), (-1.06, 1.5), (-.94, 1.32), (-.76, 1.3), (-.6, 1.42),
-          (-.36, 1.44), (-.22, 1.34), (-.4, 1.0), (-.6, .62), (-.66, .24)]
+# Stills: the subject stands on the right, the words go on the left.
+
+def storage():
+    """Drives stacked on a phone: the first server was a spare Android."""
+    screen(None)
+    floor()
+    dusk((0, 0, 0.8), 1.5, (0.05, 0.10, 0.30))
+    turn = 28
+    device(spin(turn, 'Z') @ move(0, 0, 0.17) @ spin(-90, 'X'))
+    start = len(made)
+    for i, mat in enumerate((GRAPHITE, ALUMINIUM, GRAPHITE, ALUMINIUM)):
+        z = 0.62 + i * 0.5
+        slab((2.1, 3.0, 0.4), (0, 0, z), mat, 0.2, 0.05)
+        slab((2.12, 3.02, 0.02), (0, 0, z), RUBBER, 0.2, 0.004)
+        slab((0.3, 0.04, 0.035), (-.72, -1.49, z + 0.1), GLOW_BLUE if i % 2 else GLOW_WARM, 0.015, 0.005)
+        for x in (0.45, 0.72):
+            slab((0.18, 0.04, 0.07), (x, -1.49, z - 0.1), RUBBER, 0.015, 0.005)
+    place(start, spin(turn, 'Z'))
+    tube([(1.3, -1.0, 0.95), (1.9, -1.9, 0.9), (2.4, -2.4, 0.06), (4.5, -3.0, 0.06), (9, -1.5, 0.06)], 0.05, RUBBER)
+    view((-1.6, -13, 4.4), (0, 0, 1.15), 58, WIDE, focus=(-.4, -1.4, 1.2), fstop=1.4, shift=-0.17)
 
 
-@prop
-def knight(mat=INK):
-    cylinder(0.98, 0.3, (0, 0, 0.15), mat, bevel=0.09)
-    cylinder(0.82, 0.24, (0, 0, 0.4), mat, bevel=0.1)
-    curve = bpy.data.curves.new('knight', 'CURVE')
-    curve.dimensions, curve.fill_mode, curve.extrude, curve.bevel_depth, curve.bevel_resolution = '2D', 'BOTH', 0.2, 0.13, 8
-    s = curve.splines.new('BEZIER')
-    s.bezier_points.add(len(KNIGHT) - 1)
-    for p, (x, y) in zip(s.bezier_points, KNIGHT):
-        p.co = (x, y, 0)
-        p.handle_left_type = p.handle_right_type = 'AUTO'
-    s.use_cyclic_u = True
-    curve.materials.append(mat)
-    obj = keep(bpy.data.objects.new('knight', curve))
-    obj.matrix_world = pose((0, 0, 0.55), x=90)
-    ball(0.085, (-.42, -0.33, 2.5), WHITE)
-    ball(0.085, (-.42, 0.33, 2.5), WHITE)
+def finance():
+    """Coins stacked into a rising chart."""
+    screen(None)
+    floor()
+    dusk((0, 0, 0.8), 1.5, (0.17, 0.034, 0.010))
+    random.seed(4)
+    mesh = bpy.data.meshes.new('coin')
+    n, teeth = 360, 120
+    ring = lambda r, z, notch=0.0: [((r - (notch if (i // (n // teeth)) % 1 == 0 and i % 3 == 0 else 0)) * math.cos(math.tau * i / n),
+                                    (r - (notch if i % 3 == 0 else 0)) * math.sin(math.tau * i / n), z) for i in range(n)]
+    rings = [ring(0.56, -.075), ring(0.58, -.1), ring(0.66, -.1), ring(0.68, -.08, .012), ring(0.68, .08, .012), ring(0.66, .1), ring(0.58, .1), ring(0.56, .075)]
+    verts = [v for r in rings for v in r]
+    faces = [(a * n + i, a * n + (i + 1) % n, (a + 1) * n + (i + 1) % n, (a + 1) * n + i) for a in range(len(rings) - 1) for i in range(n)]
+    faces += [tuple(range(n))[::-1], tuple((len(rings) - 1) * n + i for i in range(n))]
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(GOLD)
+    silver = mesh.copy()
+    silver.materials[0] = SILVER
+    for i, count in enumerate((3, 5, 4, 9, 13)):
+        for c in range(count):
+            coin = keep(bpy.data.objects.new('coin', silver if i in (1, 3) else mesh))
+            coin.location = ((i - 2) * 1.5 + random.uniform(-.045, .045), (i - 2) * 0.5 + random.uniform(-.045, .045), 0.1 + c * 0.204)
+            coin.rotation_euler = (0, 0, random.uniform(0, 6))
+    coin = keep(bpy.data.objects.new('coin', mesh))
+    coin.matrix_world = move(-1.3, -2.1, 0.66) @ spin(35, 'Z') @ spin(82, 'X')
+    view((-3.6, -10.5, 3.0), (0.2, 0, 1.15), 41, WIDE, focus=(0.9, 0, 1.4), fstop=1.2, shift=-0.235)
 
 
-@prop
-def suitcase():
-    panel(2.3, 2.7, 0.95, (0, 0, 1.6), SKY, 0.36, 0.13)
-    for x in (-.72, -.24, .24, .72):
-        panel(0.13, 2.3, 0.12, (x, -0.47, 1.6), BLUE, 0.06, 0.03)
-    for x in (-.45, .45):
-        tube([(x, 0.15, 2.9), (x, 0.15, 4.0)], 0.06, STEEL)
-    tube([(-.52, 0.15, 4.0), (.52, 0.15, 4.0)], 0.12, INK)
-    for x in (-.8, .8):
-        for y in (-.28, .28):
-            cylinder(0.15, 0.14, (x, y, 0.15), INK, y=90, bevel=0.04)
+def farm():
+    """A seedling and the sensor that reads its soil."""
+    screen(None)
+    horizon((0.42, 0.11, 0.028))
+    light((4.5, 6, 3.6), 2.5, 4, 900, (1.0, 0.66, 0.38), (0, 0, 1.4))
+    light((-6, 2.5, 4), 1.2, 6, 520, COOL, (0, 0, 1.2))
+    light((-1.5, -5, 7), 4, 3, 700, PLAIN, (0, 0, 1))
+    ground = mesh_from(bpy.ops.mesh.primitive_grid_add, SOIL, 'soil', x_subdivisions=620, y_subdivisions=620, size=26)
+    for size, strength in ((1.6, 0.45), (0.34, 0.3), (0.12, 0.16)):
+        tex = bpy.data.textures.new('clods', 'CLOUDS')
+        tex.noise_scale, tex.noise_depth = size, 3
+        bump = ground.modifiers.new('clods', 'DISPLACE')
+        bump.texture, bump.strength, bump.texture_coords, bump.mid_level = tex, strength, 'GLOBAL', 0.6
+    for p in ground.data.polygons:
+        p.use_smooth = True
+    random.seed(8)
+    for _ in range(140):
+        r = random.uniform(.03, .13)
+        stone = mesh_from(bpy.ops.mesh.primitive_ico_sphere_add, SOIL, 'crumb', subdivisions=2, radius=r,
+                          location=(random.uniform(-5, 6), random.uniform(-4, 4), random.uniform(0, .07)))
+        stone.scale = [random.uniform(.6, 1.2) for _ in range(3)]
+    tube([(0, 0, -.2), (-.06, 0, .7), (.05, 0, 1.4), (.02, 0, 2.1)], 0.05, LEAF)
+    leaf((.02, 0, 2.05), -14, 1.55, 0.62)
+    leaf((.02, 0, 2.05), 168, 1.4, 0.8)
+    leaf((.03, 0, 1.5), 62, 0.95, 0.95)
+    leaf((.03, 0, 1.42), 236, 0.95, 0.85)
+    start = len(made)
+    panel(0.78, 1.0, 0.05, (0, 0, 1.75), BOARD, 0.05, 0.01)
+    for x in (-.2, .2):
+        panel(0.2, 1.7, 0.05, (x, 0, 0.45), BOARD, 0.06, 0.01)
+        panel(0.11, 1.5, 0.056, (x, 0, 0.5), GOLD, 0.04, 0.005)
+    panel(0.26, 0.22, 0.09, (-.12, -.03, 1.72), RUBBER, 0.02, 0.01)
+    for i in range(4):
+        panel(0.05, 0.1, 0.07, (-.21 + i * .14, -.02, 2.14), GOLD, 0.01, 0.005)
+    panel(0.05, 0.05, 0.07, (.24, -.03, 1.62), GLOW_BLUE, 0.01, 0.005)
+    place(start, move(1.75, .2, -.1) @ spin(16, 'Z') @ spin(6, 'Y'))
+    for i, mat in enumerate((RUBBER, RUBBER, RUBBER)):
+        tube([(1.75 + i * .1, .2, 2.0), (1.85 + i * .1, .2, 2.75), (3.0, .5 + i * .1, 2.7), (3.8, 1.0 + i * .1, .5), (7, 2.2, .15)], 0.028, mat)
+    view((-1.5, -10.5, 2.5), (0.5, 0, 1.45), 54, WIDE, focus=(0.1, -.2, 1.9), fstop=1.0, shift=-0.15)
 
 
 def leaf(at, yaw, length, lift):
-    rows, cols, verts = 24, 9, []
+    rows, cols, verts = 40, 17, []
     for r in range(rows):
         t = r / (rows - 1)
-        half = 0.36 * length * math.sin(math.pi * t ** 0.8) ** 0.9 if 0 < t < 1 else 0.002
+        half = 0.30 * length * math.sin(math.pi * t ** 0.72) ** 0.85 if 0 < t < 1 else 0.002
         for c in range(cols):
             s = c / (cols - 1) * 2 - 1
-            verts.append((t * length, s * half, lift * math.sin(t * 2.3) * length * 0.55 + abs(s) * half * 0.38))
+            vein = 0.012 * math.cos(t * 46 + abs(s) * 7) * (1 - abs(s))
+            verts.append((t * length, s * half, lift * math.sin(t * 2.5) * length * 0.5 + abs(s) ** 1.3 * half * 0.42 + vein))
     faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1)]
     mesh = bpy.data.meshes.new('leaf')
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(LEAF)
     obj = keep(bpy.data.objects.new('leaf', mesh))
     obj.location, obj.rotation_euler = at, (0, 0, rad(yaw))
-    obj.modifiers.new('thickness', 'SOLIDIFY').thickness = 0.03
+    obj.modifiers.new('thickness', 'SOLIDIFY').thickness = 0.014
     for p in mesh.polygons:
         p.use_smooth = True
 
 
-@prop
-def sprout():
-    tube([(0, 0, 0), (-.1, 0, .6), (.04, 0, 1.1), (.1, 0, 1.6)], 0.06, LEAF)
-    leaf((.1, 0, 1.6), -22, 1.35, 0.8)
-    leaf((.1, 0, 1.6), 160, 1.25, 0.95)
-    leaf((0, 0, 1.0), 60, 0.75, 1.0)
-    leaf((0, 0, .9), -120, 0.75, 0.9)
-
-
-@prop
-def pot():
-    obj = mesh_from(bpy.ops.mesh.primitive_cone_add, WHITE, 'pot', vertices=96, radius1=0.62, radius2=0.86, depth=1.25, location=(0, 0, 0.625))
-    soften(obj, 0.08)
-    cylinder(0.76, 0.06, (0, 0, 1.25), SOIL, bevel=0.02)
-    start = len(made)
-    sprout(Matrix.Translation((0, 0, 1.2)))
-
-
-def hero():
-    screen('overview')
-    room()
-    character(Matrix.Translation((0.2, 0.6, 0)) @ Matrix.Rotation(rad(16), 4, 'Z'))
-    knight(Matrix.Translation((-3.3, -0.9, 0)) @ Matrix.Rotation(rad(14), 4, 'Z') @ Matrix.Scale(1.05, 4))
-    suitcase(Matrix.Translation((3.75, 0.4, 0)) @ Matrix.Rotation(rad(-16), 4, 'Z') @ Matrix.Scale(0.98, 4))
-    pot(Matrix.Translation((2.5, -2.3, 0)) @ Matrix.Scale(0.72, 4))
-    ball(0.42, (-1.75, -2.4, 0.42), BLUE)
-    view((-1.2, -21, 5.6), (0.25, 0, 3.15), 60, (1800, 1400))
-
-
-def calendar():
-    """Best Buy: in-app events saved to the phone's own calendar."""
+def chat():
+    """Three messages in one thread, cut from glass."""
     screen(None)
-    room()
-    turn = Matrix.Rotation(rad(-20), 4, 'Z')
-    start = len(made)
-    panel(4.5, 4.1, 0.4, (0, 0, 2.15), WHITE, 0.4, 0.1)
-    panel(4.5, 1.0, 0.44, (0, -0.02, 3.72), BLUE, 0.38, 0.1)
-    for x in (-1.4, -.47, .47, 1.4):
-        tube([(x, -.32, 3.95), (x, -.3, 4.45), (x, 0, 4.6), (x, .3, 4.45), (x, .32, 3.95)], 0.075, STEEL)
-    for row in range(3):
-        for col in range(5):
-            picked = (row, col) == (1, 3)
-            panel(0.98 if picked else 0.56, 0.98 if picked else 0.56, 0.34 if picked else 0.12,
-                  (-1.52 + col * 0.76, -0.62 if picked else -0.24, 2.72 - row * 0.8), CORAL if picked else SKY, 0.14, 0.05)
-    place(made[start:], turn)
-    # The reminder.
-    start = len(made)
-    profile = [(0.0, 1.5), (.22, 1.46), (.42, 1.28), (.5, 1.0), (.55, .62), (.72, .32), (.86, .2), (.86, .08), (0, .08)]
-    curve_verts = [(r, 0, z) for r, z in profile]
-    mesh = bpy.data.meshes.new('bell')
-    mesh.from_pydata(curve_verts, [(i, i + 1) for i in range(len(profile) - 1)], [])
-    mesh.materials.append(GOLD)
-    bell = keep(bpy.data.objects.new('bell', mesh))
-    curve = bell.modifiers.new('curve', 'SUBSURF')
-    curve.levels = curve.render_levels = 3
-    spin = bell.modifiers.new('spin', 'SCREW')
-    spin.steps = spin.render_steps = 96
-    spin.use_smooth_shade, spin.use_normal_calculate = True, True
-    ball(0.19, (0, 0, 0.02), INK)
-    ball(0.15, (0, 0, 1.58), GOLD)
-    place(made[start:], Matrix.Translation((2.75, -1.7, 0.2)) @ Matrix.Rotation(rad(14), 4, 'Y') @ Matrix.Scale(1.15, 4))
-    view((1.6, -16, 5.0), (0.35, 0, 2.2), 62)
+    floor()
+    dusk((0, 0, 2), 1.3, (0.035, 0.055, 0.20))
 
+    def bubble(w, at, tint, lines):
+        panel(w, 1.15, 0.24, at, GLASS, 0.56, 0.06)
+        for i, length in enumerate(lines):
+            panel(length, 0.1, 0.03, (at[0] - w / 2 + 0.5 + length / 2, at[1] - 0.14, at[2] + 0.17 - i * 0.32), tint, 0.045, 0.01)
 
-def blocks():
-    """Affinsys: a form that snaps together from parts."""
-    screen(None)
-    room()
-    start = len(made)
-    panel(4.2, 5.2, 0.4, (0, 0, 2.7), WHITE, 0.45, 0.1)
-    panel(1.9, 0.34, 0.16, (-.75, -.26, 4.75), INK, 0.16, 0.05)
-    panel(3.4, 0.72, 0.24, (0, -.28, 3.95), SKY, 0.2, 0.07)
-    panel(3.4, 0.72, 0.24, (0, -.28, 3.0), SKY, 0.2, 0.07)
-    panel(1.15, 0.58, 0.24, (1.12, -.28, 2.08), GREEN, 0.28, 0.08)
-    ball(0.25, (1.4, -.42, 2.08), WHITE)
-    panel(1.6, 0.26, 0.14, (-.9, -.26, 2.08), INK, 0.12, 0.04)
-    place(made[start:], Matrix.Rotation(rad(22), 4, 'Z'))
-    start = len(made)
-    panel(3.4, 0.85, 0.46, (0, 0, 0), CORAL, 0.24, 0.12)
-    place(made[start:], Matrix.Translation((1.15, -2.0, 1.25)) @ Matrix.Rotation(rad(22), 4, 'Z') @ Matrix.Rotation(rad(-11), 4, 'Y'))
-    slab((1.25, 1.25, 0.6), (-2.5, -1.7, 0.3), YELLOW, 0.24, 0.12, rad(20))
-    slab((1.25, 1.25, 0.6), (-2.45, -1.72, 0.92), BLUE, 0.24, 0.12, rad(38))
-    view((-2.4, -16, 5.4), (0.05, 0, 2.45), 60)
-
-
-def storage():
-    """Drives stacked on a phone: the first server was a spare Android."""
-    screen(None)
-    room()
-    turn = rad(24)
-    device(pose((0, 0, 0.17), x=-90, z=24))
-    for i, mat in enumerate((YELLOW, WHITE, CORAL, WHITE)):
-        z = 0.66 + i * 0.58
-        slab((2.35, 3.1, 0.46), (0, 0, z), mat, 0.42, 0.11, turn)
-        for x in (-.75, -.5):
-            front = Matrix.Rotation(turn, 3, 'Z') @ Vector((x, -1.56, 0))
-            slab((0.13, 0.05, 0.13), (front.x, front.y, z), GREEN if x == -.75 else INK, 0.03, 0.02, turn)
-    view((-1.2, -13, 6.6), (0.1, 0, 1.0), 60)
-
-
-def finance():
-    """Coins stacked into a rising chart."""
-    screen(None)
-    room()
-    random.seed(4)
-    for i, count in enumerate((2, 4, 3, 7, 10)):
-        for c in range(count):
-            mat = CORAL if i == 2 and c == count - 1 else WHITE if i == 4 and c == count - 1 else GOLD
-            cylinder(0.68, 0.24, ((i - 2) * 1.62 + random.uniform(-.05, .05), random.uniform(-.05, .05), 0.12 + c * 0.255), mat, bevel=0.05)
-    view((-3.4, -14, 5.0), (0.1, 0, 1.05), 58)
+    bubble(3.7, (-0.7, 1.0, 3.45), GLOW_WHITE, (2.5, 1.7))
+    bubble(3.2, (0.9, 0.1, 2.05), GLOW_WARM, (2.1, 1.3))
+    bubble(2.4, (-0.55, -0.8, 0.72), GLOW_BLUE, (1.3,))
+    view((-3.0, -11, 2.3), (0, 0, 2.05), 44, WIDE, focus=(0.9, -.1, 2.05), fstop=1.4, shift=-0.2)
 
 
 def fall():
-    """One phone, five moments of a fall."""
+    """One phone photographed eight times as it falls."""
     screen('overview')
-    room()
-    steps = [((-4.4, 1.6, 4.1), 0), ((-2.65, 1.2, 4.0), 14), ((-0.7, 0.7, 3.45), 36), ((1.5, 0.1, 2.45), 62), ((3.4, -0.7, 1.12), 90)]
-    for at, tilt in steps:
-        device(Matrix.Translation(at) @ Matrix.Rotation(rad(tilt), 4, 'Y') @ Matrix.Rotation(rad(14), 4, 'Z') @ Matrix.Scale(0.7, 4))
-    view((0, -17, 4.4), (0, 0, 2.7), 50)
+    dusk((0, 0, 3), 2.2, (0.05, 0.010, 0.006))
+    light((-1, -7, 4), 4, 5, 420, PLAIN, (0, 0, 3))
+    t = fall.step / 7
+    device(move(mix(-3.0, 1.9, t), 0.0, 5.0 - 3.9 * t * t) @ spin(mix(-6, 96, t ** 1.4), 'Y') @ spin(mix(-34, 24, t), 'Z') @ Matrix.Scale(0.62, 4))
+    view((0, -17, 3.4), (0, 0, 3.0), 48, WIDE, shift=-0.17)
 
 
-def farm():
-    """A seedling and the sensor that reads its soil."""
+def chess():
+    """The puzzle's answer: a rook on the back rank."""
     screen(None)
-    room()
-    turn = rad(20)
-    slab((4.6, 3.4, 1.1), (0, 0, 0.55), WHITE, 0.6, 0.16, turn)
-    earth = mesh_from(bpy.ops.mesh.primitive_grid_add, SOIL, 'soil', x_subdivisions=160, y_subdivisions=120, size=1, location=(0, 0, 1.14))
-    earth.scale, earth.rotation_euler = (3.8, 2.6, 1), (0, 0, turn)
-    tex = bpy.data.textures.new('clods', 'CLOUDS')
-    tex.noise_scale, tex.noise_depth = 0.13, 3
-    bump = earth.modifiers.new('clods', 'DISPLACE')
-    bump.texture, bump.strength, bump.texture_coords, bump.mid_level = tex, 0.32, 'GLOBAL', 0.3
-    sprout(Matrix.Translation((-.8, 0.1, 1.05)) @ Matrix.Scale(1.25, 4))
-    start = len(made)
-    panel(0.95, 1.3, 0.14, (0, 0, 1.55), BLUE, 0.12, 0.04)
-    for x in (-.25, .25):
-        panel(0.22, 1.2, 0.09, (x, 0, 0.5), STEEL, 0.03, 0.02)
-    panel(0.46, 0.4, 0.12, (0, -.1, 1.45), INK, 0.05, 0.03)
-    ball(0.09, (.28, -.1, 1.98), YELLOW)
-    place(made[start:], Matrix.Translation((1.1, -.2, 0.75)) @ Matrix.Rotation(turn, 4, 'Z'))
-    tube([(1.1, -.2, 2.9), (1.15, -.2, 3.6), (2.5, .2, 3.5), (3.1, .6, 1.6), (3.7, 1.0, .06), (8, 2.2, .06)], 0.06, INK)
-    view((-1.5, -13, 5.2), (0.1, 0, 1.6), 62)
+    horizon((0.36, 0.075, 0.022))
+    light((5, 6, 4), 1.6, 7, 1300, WARM, (0, 0, 1))
+    light((-6, 3, 4.5), 1.4, 6, 620, COOL, (0, 0, 1))
+    light((-2, -5, 7), 4, 3, 170, PLAIN, (0, 0, 1))
+    for x in range(-7, 8):
+        for y in range(-4, 7):
+            slab((1.5, 1.5, 0.2), (x * 1.5, y * 1.5, -.1), IVORY if (x + y) % 2 else EBONY, 0.012, 0.008)
+    base = [(0, 0), (.56, 0), (.56, 0), (.58, .1), (.5, .2), (.5, .26), (.42, .32), (.36, .36)]
+    pawn = base + [(.24, .6), (.18, 1.0), (.18, 1.0), (.32, 1.06), (.32, 1.12), (.18, 1.18), (.3, 1.32), (.34, 1.5), (.28, 1.68), (.12, 1.8), (0, 1.82)]
+    king = base + [(.28, .8), (.22, 1.5), (.24, 1.9), (.24, 1.9), (.42, 1.98), (.42, 2.05), (.28, 2.12), (.3, 2.3), (.42, 2.75), (.42, 2.75), (.36, 2.82), (.14, 2.94), (.1, 3.0), (0, 3.02)]
+    rook = base + [(.32, .7), (.27, 1.2), (.3, 1.45), (.3, 1.45), (.46, 1.52), (.46, 1.58), (.42, 1.62), (.44, 1.7), (.45, 2.02), (.45, 2.02), (.32, 2.02), (.32, 2.02), (.3, 1.84), (.3, 1.84), (0, 1.84)]
+    turned(king, (3.0, 1.5, 0), EBONY)
+    slab((.09, .09, .42), (3.0, 1.5, 3.2), EBONY, .02, .015)
+    slab((.3, .09, .09), (3.0, 1.5, 3.24), EBONY, .02, .015)
+    for x in (1.5, 3.0, 4.5):
+        turned(pawn, (x, 0, 0), EBONY)
+    turned(rook, (0, 1.5, 0), IVORY)
+    for a in range(4):
+        cut = slab((1.2, .16, .3), (0, 1.5, 2.05), RUBBER, .01, .002, rad(a * 45))
+        cut.hide_render = True
+        boolean = made[-2 - a].modifiers.new('cut', 'BOOLEAN')
+        boolean.object, boolean.solver = cut, 'EXACT'
+    view((-3.4, -7.6, 2.2), (1.3, 1.0, 1.25), 45, WIDE, focus=(0, 1.2, 1.5), fstop=0.9, shift=-0.1)
 
 
-def chat():
-    """Three messages in one thread."""
+# Sequences: t runs from 0 to 1 as the page scrolls.
+
+def turn(t):
+    """The opening: the phone comes round from its back to its lit screen."""
+    screen('overview')
+    horizon((0.20, 0.21, 0.30))
+    light((4.6, 4.5, 2), 1.2, 9, 1700, WARM, (0, 0, 0))
+    light((-5, 3, 1), 1.0, 9, 900, COOL, (0, 0, 0))
+    light((-3, -7, 5), 5, 4, 150, PLAIN, (0, 0, 0))
+    light((2.5, -6, 3), 0.7, 6, 220, PLAIN, (0, 0, 0))
+    e = ease(t)
+    device(spin(mix(-13, 0, e), 'Y') @ spin(mix(-14, 0, e), 'X') @ spin(mix(208, 344, e), 'Z'))
+    view((0, -21, 0), (0, 0, 0), 100, (1100, 1400))
+
+
+def stage(t):
+    """The phone that the two work sequences share, seen from the front left and above."""
     screen(None)
-    room()
-
-    def bubble(w, at, mat, tail, dots=0):
-        panel(w, 1.5, 0.6, at, mat, 0.74, 0.16)
-        cone = mesh_from(bpy.ops.mesh.primitive_cone_add, mat, 'tail', vertices=48, radius1=0.42, radius2=0.05, depth=0.8)
-        cone.matrix_world = Matrix.Translation((at[0] + tail * (w / 2 - 0.62), at[1], at[2] - 0.72)) \
-            @ Matrix.Rotation(rad(180 - tail * 28), 4, 'Y') @ Matrix.Diagonal((1, 0.55, 1, 1))
-        for p in cone.data.polygons:
-            p.use_smooth = True
-        for i in range(dots):
-            ball(0.17, (at[0] + (i - (dots - 1) / 2) * 0.58, at[1] - 0.3, at[2]), INK)
-
-    bubble(3.7, (-0.95, 0.9, 4.1), WHITE, -1)
-    ball(0.42, (-2.05, 0.5, 4.1), CORAL)
-    panel(1.9, 0.2, 0.14, (-.45, 0.56, 4.28), SKY, 0.09, 0.03)
-    panel(1.3, 0.2, 0.14, (-.75, 0.56, 3.9), SKY, 0.09, 0.03)
-    bubble(3.1, (1.25, 0, 2.55), BLUE, 1)
-    panel(1.9, 0.2, 0.14, (1.25, -.34, 2.73), WHITE, 0.09, 0.03)
-    panel(1.2, 0.2, 0.14, (.9, -.34, 2.35), WHITE, 0.09, 0.03)
-    bubble(2.4, (-1.5, -0.9, 1.05), YELLOW, -1, dots=3)
-    view((-2.6, -14, 4.4), (0, 0, 2.4), 58)
+    light((5.5, 4, 3), 1.4, 8, 1500, WARM, (0, 0, 0))
+    light((-5.5, 1, 3), 1.2, 8, 800, COOL, (0, 0, 0))
+    light((-2, -7, 6), 5, 4, 260, PLAIN, (0, 0, 0))
+    horizon((0.10, 0.10, 0.22), 1)
+    device(Matrix())
+    panel(DW, DH, 0.01, (0, -.17, 0), WALLPAPER, DR, 0.002)
+    view((-10.5, -13.5, 6.0), (0.25, -.9, 0), 74, (1200, 1114))
+    return len(made)
 
 
-def letter():
-    """The contact section's envelope."""
-    screen(None)
-    room()
-    start = len(made)
-    panel(4.9, 3.3, 0.36, (0, 0, 0), WHITE, 0.3, 0.1)
-    curve_points = [(-2.2, 1.42), (2.2, 1.42), (0.22, -.28), (0, -.38), (-.22, -.28)]
-    mesh = bpy.data.meshes.new('flap')
-    mesh.from_pydata([(x, y, z) for y in (-.32, -.16) for x, z in curve_points], [],
-                     [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)] + [(i, i + 5, (i + 1) % 5 + 5, (i + 1) % 5) for i in range(5)])
-    mesh.materials.append(YELLOW)
-    soften(keep(bpy.data.objects.new('flap', mesh)), 0.06)
-    cylinder(0.42, 0.2, (0, -.4, -.22), CORAL, x=90, bevel=0.07)
-    place(made[start:], Matrix.Translation((0, 0, 2.7)) @ Matrix.Rotation(rad(18), 4, 'Z') @ Matrix.Rotation(rad(-9), 4, 'Y'))
-    view((-1.6, -15, 3.6), (0, 0, 2.25), 62)
+def layers(t):
+    """Affinsys: a form described by the backend snaps together on the phone."""
+    stage(t)
+    parts = [(2.5, 0.42, 2.2, GLOW_WHITE, 1.3), (2.5, 0.72, 1.35, GLOW_BLUE, 1.1), (2.5, 0.72, 0.45, GLOW_BLUE, 1.6),
+             (2.5, 0.72, -.45, GLOW_WHITE, 0.8), (2.5, 0.78, -1.95, GLOW_WARM, 1.2)]
+    for i, (w, h, z, tint, line) in enumerate(parts):
+        p = span(t, 0.08 + i * 0.14, 0.36 + i * 0.15)
+        start = len(made)
+        away = (1 - p) * (2.6 + (i % 3) * 0.7)
+        if tint is GLOW_WARM:
+            panel(w, h, 0.1, (0, 0, 0), GLOW_WARM, 0.2, 0.03)
+            panel(line, 0.1, 0.03, (0, -.065, 0), RUBBER, 0.045, 0.01)
+        else:
+            panel(w, h, 0.1, (0, 0, 0), GLASS, 0.16, 0.03)
+            panel(line, 0.09, 0.03, (-w / 2 + .22 + line / 2, -.065, 0), tint, 0.04, 0.01)
+        place(start, move((1 - p) * (0.5 if i % 2 else -0.5), -.24 - away, z) @ spin((1 - p) * (14 if i % 2 else -10), 'Z'))
 
 
-scenes = {f.__name__: f for f in (hero, calendar, blocks, storage, finance, fall, farm, chat, letter)}
-for name, build in scenes.items():
-    if only and name not in only:
-        continue
+def event(t):
+    """Best Buy: an event drops into the phone's own calendar."""
+    stage(t)
+    panel(1.5, 0.14, 0.05, (-.5, -.2, 2.35), GLOW_WHITE, 0.06, 0.01)
+    for row in range(5):
+        for col in range(5):
+            picked = (row, col) == (2, 3)
+            p = span(t, 0.62, 0.95) if picked else span(t, (row + col) * 0.035, 0.28 + (row + col) * 0.035)
+            start = len(made)
+            panel(0.42, 0.62, 0.09, (0, 0, 0), GLOW_WARM if picked else GLASS, 0.1, 0.025)
+            if not picked:
+                panel(0.16, 0.05, 0.03, (-.08, -.06, .2), GLOW_WHITE, 0.02, 0.005)
+            far = (1 - p) * (4.4 if picked else 1.2 + 0.2 * (row + col))
+            place(start, move((col - 2) * 0.52 + (1 - p) * (.5 if picked else 0), -.23 - far, 1.55 - row * 0.76 + (1 - p) * (0.9 if picked else 0))
+                  @ spin((1 - p) * (-38 if picked else 0), 'Z') @ Matrix.Scale(mix(1.9, 1, p) if picked else 1, 4))
+
+
+def clear():
     for obj in made:
         bpy.data.objects.remove(obj)
     made.clear()
-    build()
-    scene.render.filepath = os.path.join(OUT, f'{name}.webp')
-    if draft:
-        scene.render.resolution_percentage = 50
-        scene.render.image_settings.file_format = 'PNG'
-        scene.render.filepath = os.path.join(OUT, f'{name}.png')
+
+
+def render(path, transparent, samples):
+    settings = scene.render.image_settings
+    settings.file_format, settings.quality = 'WEBP', 80 if transparent else 84
+    settings.color_mode = 'RGBA' if transparent else 'RGB'
+    scene.render.film_transparent = transparent
+    scene.cycles.samples = 40 if draft else samples
+    scene.render.resolution_percentage = 50 if draft else 100
+    scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+def still(build):
+    clear()
+    build()
+    render(os.path.join(OUT, f'{build.__name__}.webp'), False, 256)
+
+
+def exposures(build, count=8):
+    """Adds up separate exposures, the last one brightest, like a strobe photograph."""
+    import numpy as np
+    total = None
+    for i in range(count):
+        clear()
+        build.step = i
+        build()
+        path = os.path.join(bpy.app.tempdir, f'{build.__name__}-{i}.webp')
+        render(path, False, 96)
+        image = bpy.data.images.load(path)
+        pixels = np.array(image.pixels[:]).reshape(-1, 4) * (1 if i == count - 1 else 0.3 + 0.5 * i / count)
+        total = pixels if total is None else np.maximum(total, pixels)
+        size = image.size[:]
+    out = bpy.data.images.new('exposures', *size)
+    total[:, 3] = 1
+    out.pixels = total.ravel()
+    scene.render.image_settings.color_mode = 'RGB'
+    out.filepath_raw, out.file_format = os.path.join(OUT, f'{build.__name__}.webp'), 'WEBP'
+    out.save(quality=84)
+
+
+def sequence(build, count):
+    folder = os.path.join(OUT, build.__name__)
+    os.makedirs(folder, exist_ok=True)
+    for i in range(steps or count):
+        clear()
+        build(i / ((steps or count) - 1))
+        render(os.path.join(folder, f'{i:02d}.webp'), True, 40)
+
+
+jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, farm, chat, chess)}
+jobs['fall'] = lambda: exposures(fall)
+jobs['turn'] = lambda: sequence(turn, 48)
+jobs['layers'] = lambda: sequence(layers, 36)
+jobs['event'] = lambda: sequence(event, 36)
+for name, job in jobs.items():
+    if not only or name in only:
+        job()

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { track } from '@vercel/analytics'
 
 // 'site' is the full desktop page, 'phone' is the interactive 3D phone. Narrow screens ignore both.
 export type View = 'site' | 'phone'
+
+// Loaded ahead of the switch, so the two views can cross-fade instead of flashing a blank page.
+const loaders = { site: () => import('@/components/site/PortfolioSite'), phone: () => import('@/components/sections/HeroWithPhone') }
+export const preloadPhoneView = () => { void loaders.phone().catch(() => {}) }
 
 const DESKTOP = '(min-width: 1024px)'
 
@@ -35,9 +40,16 @@ export function useView() {
     if (next === 'phone') url.searchParams.set('view', 'mobile')
     else url.searchParams.delete('view')
     window.history.pushState({}, '', url)
-    window.scrollTo({ top: 0, behavior: 'instant' })
     track('view_switch', { view: next })
-    setView(next)
+    const show = () => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      flushSync(() => setView(next))
+    }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    void loaders[next]().catch(() => {}).then(() => {
+      if (document.startViewTransition && !calm) document.startViewTransition(show)
+      else show()
+    })
   }, [])
   return [view, changeView] as const
 }

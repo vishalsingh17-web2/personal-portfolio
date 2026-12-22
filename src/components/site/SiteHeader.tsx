@@ -1,6 +1,6 @@
 import { Monitor, Smartphone } from 'lucide-react'
 import { personalInfo } from '@/data/portfolio-data'
-import type { View } from '@/lib/view'
+import { preloadPhoneView, type View } from '@/lib/view'
 import './chrome.css'
 
 const views = [
@@ -27,7 +27,7 @@ export function SiteHeader({ view, onViewChange }: { view: View; onViewChange: (
         <div className="view-switch" role="group" aria-label="Choose a view">
           <span className="view-switch-thumb" aria-hidden="true" />
           {views.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-pressed={view === id} onClick={() => onViewChange(id)}>
+            <button key={id} type="button" aria-pressed={view === id} onPointerEnter={preloadPhoneView} onClick={() => onViewChange(id)}>
               <Icon size={16} aria-hidden="true" />{label}
             </button>
           ))}

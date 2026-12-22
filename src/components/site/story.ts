@@ -2,10 +2,10 @@
 // lists shown in the dialogs; keys match the company or project names there.
 export interface Story { title: string; text: string }
 
-export const work: Record<string, { lead: string; image?: string; stories: Story[] }> = {
+export const work: Record<string, { lead: string; sequence?: string; stories: Story[] }> = {
   'Best Buy': {
     lead: 'I build features for the React Native app that millions of Best Buy customers use.',
-    image: 'calendar',
+    sequence: 'event',
     stories: [
       { title: 'Events that land in your calendar', text: 'Save an event in the app and it goes into your phone’s own calendar, reminder included. I took it from requirements to production, with the native side in Swift and Kotlin.' },
       { title: 'A logout that really logs out', text: 'Old session data was hanging around. I fixed the handoff between native code and JavaScript, so guests and signed-in shoppers only ever see their own data.' },
@@ -14,7 +14,7 @@ export const work: Record<string, { lead: string; image?: string; stories: Story
   },
   'Affinsys AI': {
     lead: 'I led React Native apps from an empty folder to release, for several clients.',
-    image: 'blocks',
+    sequence: 'layers',
     stories: [
       { title: 'Forms in 60% less time', text: 'I built Project Autogen. The backend describes a form in JSON, and the app snaps it together from ready-made parts.' },
       { title: 'Payments that fail politely', text: 'When a payment breaks, the app knows what went wrong and can try again.' },
@@ -26,10 +26,10 @@ export const work: Record<string, { lead: string; image?: string; stories: Story
   Cruv: { lead: 'Flutter screens matched to the design, pixel for pixel, with the heavy work moved off the main thread so they stayed smooth.', stories: [] },
 }
 
-export const projectStory: Record<string, { image: string; text: string }> = {
-  'Cloud Storage': { image: 'storage', text: 'My own cloud drive. Its first server was a spare Android phone.' },
-  'Personal Finance dashboard': { image: 'finance', text: 'It reads the emails and statements your bank sends, sorts every transaction and draws the charts.' },
-  'Fall Detection System': { image: 'fall', text: 'A phone that notices when you fall, with 99.25% accuracy.' },
-  'IoT Smart Farming': { image: 'farm', text: 'Check the soil and switch on the water pump, from an app.' },
-  'Chat Application': { image: 'chat', text: 'Group chat in real time, emojis very much included.' },
+export const projectStory: Record<string, { image: string; short: string; text: string }> = {
+  'Cloud Storage': { image: 'storage', short: 'my cloud drive', text: 'My own cloud drive. Its first server was a spare Android phone.' },
+  'Personal Finance dashboard': { image: 'finance', short: 'the dashboard', text: 'It reads the emails and statements your bank sends, sorts every transaction and draws the charts.' },
+  'Fall Detection System': { image: 'fall', short: 'fall detection', text: 'A phone that notices when you fall, with 99.25% accuracy.' },
+  'IoT Smart Farming': { image: 'farm', short: 'the farm', text: 'Check the soil and switch on the water pump, from an app.' },
+  'Chat Application': { image: 'chat', short: 'the chat', text: 'Group chat in real time, emojis very much included.' },
 }
