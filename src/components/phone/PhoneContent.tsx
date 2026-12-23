@@ -1,17 +1,21 @@
-import { useState, useEffect, useRef, forwardRef, useImperativeHandle, type ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useRef, forwardRef, useImperativeHandle, type ReactNode } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import {
   ChevronLeft, ChevronRight, MapPin, ExternalLink, Briefcase, FolderKanban,
-  Mail, FileText, Github, Linkedin, Twitter, Download, ArrowUpRight,
+  Mail, FileText, Github, Linkedin, Code2, Download, ArrowUpRight,
   GraduationCap, User, Copy, Check, ChevronDown,
 } from 'lucide-react'
-import { personalInfo, experiences, projects, skills, education } from '@/data/portfolio-data'
+import { personalInfo, experiences, projects, skillGroups, education } from '@/data/portfolio-data'
+import { XIcon } from '@/components/icons'
+import { pathOf, readScreen, siteTitle, type Screen } from '@/lib/route'
 import { haptic } from '@/lib/utils'
 import { EmphasizedText } from './EmphasizedText'
 import { ExperienceCard } from './ExperienceCard'
 
-type Screen = 'home' | 'about' | 'experience' | 'projects' | 'contact' | 'resume' | 'education'
+// framed: drawn inside the showcase phone, which has a status bar. A real phone already has its own.
+// from: the screen the visitor just left, so focus can follow them. Empty on arrival.
+const Phone = createContext<{ framed: boolean; from?: Screen }>({ framed: false })
 
 function StatusBar() {
   const [time, setTime] = useState(() => new Date())
@@ -37,7 +41,6 @@ function StatusBar() {
 }
 
 const pageIllustrations: Record<string, string> = {
-  Overview: 'overview',
   'About Me': 'about',
   Experience: 'experience',
   Projects: 'projects',
@@ -46,27 +49,34 @@ const pageIllustrations: Record<string, string> = {
   Contact: 'contact',
 }
 
-function ScreenLayout({ title, subtitle, onBack, children }: {
-  title: string; subtitle?: string; onBack?: () => void; children: ReactNode
+function ScreenLayout({ title, subtitle, onBack, heading = true, children }: {
+  title: string; subtitle?: string; onBack?: () => void; heading?: boolean; children: ReactNode
 }) {
   const [scrolled, setScrolled] = useState(false)
+  const { framed, from } = useContext(Phone)
+  const screen = useRef<HTMLElement>(null)
+  // Changing screens removes the button that was pressed, so focus moves on: to the new heading, or back to the row it came from.
+  useEffect(() => {
+    if (from) screen.current?.querySelector<HTMLElement>(onBack ? 'h1' : `[data-screen="${from}"]`)?.focus({ preventScroll: !!onBack })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, [])
   return (
-    <section className="ios-screen" aria-label={title} data-page={title}>
-      <StatusBar />
+    <section ref={screen} className="ios-screen" aria-label={title} data-page={title} data-framed={framed}>
+      {framed && <StatusBar />}
       <nav className="ios-navigation" aria-label="Screen navigation" data-scrolled={scrolled && !!onBack}>
         {onBack && <button className="ios-back" onClick={onBack} aria-label={`Go back from ${title}`}><ChevronLeft size={25} strokeWidth={2.5} />Back</button>}
         {onBack && <span className="ios-navigation-title" aria-hidden="true">{scrolled ? title : ''}</span>}
       </nav>
       <div className="ios-scroll" onScroll={event => setScrolled(event.currentTarget.scrollTop > 56)}>
         <div className="ios-content">
-          <header className="ios-page-heading">
-            <div className="ios-title-row"><h1>{title}</h1>{pageIllustrations[title] && <img src={`/illustrations/${pageIllustrations[title]}.svg`} className="ios-page-illustration" alt="" width="52" height="56" />}</div>
+          {heading && <header className="ios-page-heading">
+            <div className="ios-title-row"><h1 tabIndex={-1}>{title}</h1>{pageIllustrations[title] && <img src={`/illustrations/${pageIllustrations[title]}.svg`} className="ios-page-illustration" alt="" width="52" height="56" />}</div>
             {subtitle && <p>{subtitle}</p>}
-          </header>
+          </header>}
           {children}
         </div>
       </div>
-      <div className="ios-home-area" aria-hidden="true"><span /></div>
+      {framed && <div className="ios-home-area" aria-hidden="true"><span /></div>}
     </section>
   )
 }
@@ -90,20 +100,27 @@ const menuItems = [
   { screen: 'contact', label: 'Contact', detail: 'Get in touch', icon: Mail },
 ] as const
 
-function HomeScreen({ navigate, isDesktop }: { navigate: (screen: Screen) => void; isDesktop: boolean }) {
+function HomeScreen({ navigate }: { navigate: (screen: Screen) => void }) {
+  const { framed } = useContext(Phone)
   return (
-    <ScreenLayout title="Overview">
-      {!isDesktop && <Group>
-        <button className="ios-profile" onClick={() => navigate('about')} aria-label="View profile">
-          <div><span className="ios-eyebrow">MOBILE & WEB DEVELOPMENT</span><h2>{personalInfo.name}</h2><p>{personalInfo.title}</p></div>
-          <ChevronRight className="ios-chevron" size={20} />
-        </button>
-        <div className="ios-profile-footer"><MapPin size={13} /><span>{personalInfo.location}</span></div>
-      </Group>}
+    <ScreenLayout title="Overview" heading={framed}>
+      {!framed && <section className="ios-group ios-hero">
+        <div className="ios-hero-top">
+          <img src="/images/vishal.jpg" alt="" width="72" height="72" />
+          <div><h1>{personalInfo.name}</h1><p className="ios-hero-title">{personalInfo.title}</p></div>
+        </div>
+        <p className="ios-hero-proof">{personalInfo.proof}</p>
+        <p className="ios-hero-place"><MapPin size={14} aria-hidden="true" />{personalInfo.location}</p>
+        <div className="ios-hero-actions">
+          <button className="ios-primary-action" onClick={() => navigate('experience')}><Briefcase size={18} aria-hidden="true" />See experience</button>
+          <a className="ios-secondary-action" href={personalInfo.resume} target="_blank" rel="noopener noreferrer" onClick={() => track('resume_view')}><FileText size={18} aria-hidden="true" />View resume</a>
+          <button className="ios-secondary-action" onClick={() => navigate('contact')}><Mail size={18} aria-hidden="true" />Contact</button>
+        </div>
+      </section>}
       {['Work', 'More about me'].map((label, groupIndex) => (
         <Group title={label} key={label}>
           {menuItems.slice(groupIndex * 3, groupIndex * 3 + 3).map(item => (
-            <button key={item.screen} className="ios-menu-row" data-featured={item.screen === 'experience' || item.screen === 'projects'} onClick={() => navigate(item.screen)} aria-label={item.label}>
+            <button key={item.screen} data-screen={item.screen} className="ios-menu-row" data-featured={item.screen === 'experience' || item.screen === 'projects'} onClick={() => navigate(item.screen)} aria-label={item.label}>
               <span className="ios-menu-icon"><item.icon size={19} strokeWidth={1.8} /></span>
               <span className="ios-menu-text"><span>{item.label}</span><small>{item.detail}</small></span>
               <ChevronRight size={17} className="ios-chevron" />
@@ -111,27 +128,21 @@ function HomeScreen({ navigate, isDesktop }: { navigate: (screen: Screen) => voi
           ))}
         </Group>
       ))}
-      {!isDesktop && <p className="ios-availability"><span />Available for work</p>}
     </ScreenLayout>
   )
 }
 
 function AboutScreen({ onBack }: { onBack: () => void }) {
-  const skillGroups = [
-    { label: 'Mobile', categories: ['Mobile'] },
-    { label: 'Web & language', categories: ['Frontend', 'Language'] },
-    { label: 'Backend & state', categories: ['Backend', 'State'] },
-    { label: 'Tools & testing', categories: ['Tools', 'Testing'] },
-  ]
   return (
     <ScreenLayout title="About Me" onBack={onBack}>
       <Group title="Introduction">
-        <div className="ios-prose"><h2 className="ios-card-title">Hi, I’m {personalInfo.name}.</h2><p>{personalInfo.bio}</p></div>
+        <div className="ios-prose ios-about">
+          <img src="/images/vishal.jpg" alt={personalInfo.name} width="96" height="96" />
+          {personalInfo.bio.map(sentence => <p key={sentence}>{sentence}</p>)}
+        </div>
       </Group>
-      <Group title="What I work with" footer="From the interface to native platform integrations and release pipelines.">
-        {skillGroups.map(group => (
-          <div className="ios-detail-row" key={group.label}><h3>{group.label}</h3><p>{skills.filter(skill => group.categories.includes(skill.category)).map(skill => skill.name).join(', ')}</p></div>
-        ))}
+      <Group title="What I work with">
+        {skillGroups.map(group => <div className="ios-detail-row" key={group.label}><h3>{group.label}</h3><p>{group.items.join(', ')}</p></div>)}
       </Group>
       <Group title="Beyond the screen"><p className="ios-prose">Chess, music, travel, and building side projects.</p></Group>
     </ScreenLayout>
@@ -148,7 +159,7 @@ function MoreDetails({ label, children }: { label: string; children: ReactNode }
 
 function ExperienceScreen({ onBack }: { onBack: () => void }) {
   return (
-    <ScreenLayout title="Experience" subtitle="Building mobile products, from early teams to retail at scale." onBack={onBack}>
+    <ScreenLayout title="Experience" subtitle="Mobile apps, from an early internship to Best Buy." onBack={onBack}>
       <div className="ios-career-list">
         {experiences.map((exp, index) => <ExperienceCard key={exp.company} experience={exp} current={index === 0} />)}
       </div>
@@ -158,21 +169,22 @@ function ExperienceScreen({ onBack }: { onBack: () => void }) {
 
 function ProjectsScreen({ onBack }: { onBack: () => void }) {
   return (
-    <ScreenLayout title="Projects" subtitle="A selection of personal projects and experiments." onBack={onBack}>
+    <ScreenLayout title="Projects" subtitle="Three things I built outside work." onBack={onBack}>
       <div className="ios-projects">
-        {projects.map((project, index) => (
+        {projects.map(project => (
           <article className="ios-group ios-project" key={project.title}>
-            <div className="ios-project-heading"><span className="ios-eyebrow">PROJECT {String(index + 1).padStart(2, '0')}</span><div className="ios-project-links">
-              {project.github && <a href={project.github} target="_blank" rel="noopener noreferrer" className="ios-icon-action" aria-label={`View ${project.title} source code on GitHub`} onClick={() => track('project_link_click', { project: project.title, type: 'github' })}><Github size={18} /></a>}
-              {project.link && <a href={project.link} target="_blank" rel="noopener noreferrer" className="ios-icon-action" aria-label={`Open ${project.title} live project`} onClick={() => track('project_link_click', { project: project.title, type: 'live' })}><ArrowUpRight size={18} /></a>}
-            </div></div>
-            <h2>{project.title}</h2><p className="ios-project-description"><EmphasizedText text={project.description} /></p>
-            {project.highlights[0] && <p className="ios-project-preview"><EmphasizedText text={project.highlights[0]} /></p>}
-            <p className="ios-stack ios-project-stack">{project.techStack.slice(0, 4).join(' · ')}{project.techStack.length > 4 && ` +${project.techStack.length - 4}`}</p>
+            <h2>{project.title}</h2>
+            <p className="ios-project-meta">{[project.year, project.part].filter(Boolean).join(' · ')}</p>
+            <dl className="ios-case">
+              <dt>Problem</dt><dd>{project.problem}</dd>
+              <dt>Approach</dt><dd>{project.approach}</dd>
+              <dt>Outcome</dt><dd><EmphasizedText text={project.outcome} /></dd>
+            </dl>
+            {project.github && <a className="ios-project-link" href={project.github} target="_blank" rel="noopener noreferrer" onClick={() => track('project_link_click', { project: project.title, type: 'github' })}><Github size={18} aria-hidden="true" />View code<span className="sr-only"> for {project.title}</span><ArrowUpRight size={16} aria-hidden="true" /></a>}
             <MoreDetails label="What went into it">
-              <Contributions items={project.highlights.slice(1)} />
-              {project.funfacts && <aside className="ios-project-note">{project.funfacts.map(fact => <p key={fact}>{fact.replace(/^-\s*/, '')}</p>)}</aside>}
-              {project.techStack.length > 4 && <><h3 className="ios-small-heading">Full stack</h3><p className="ios-stack">{project.techStack.join(' · ')}</p></>}
+              <Contributions items={project.highlights} />
+              {project.note && <p className="ios-project-note">{project.note}</p>}
+              <h3 className="ios-small-heading">Built with</h3><p className="ios-stack">{project.techStack.join(', ')}</p>
             </MoreDetails>
           </article>
         ))}
@@ -185,16 +197,16 @@ function ResumeScreen({ onBack }: { onBack: () => void }) {
   return (
     <ScreenLayout title="Resume" subtitle="A clear overview of my background." onBack={onBack}>
       <div className="ios-resume-actions">
-        <a href="/resume.pdf" target="_blank" rel="noopener noreferrer" className="ios-primary-action" onClick={() => track('resume_view')}><FileText size={18} />View PDF<ArrowUpRight size={16} /></a>
-        <a href="/resume.pdf" download="Vishal_Resume.pdf" className="ios-secondary-action" aria-label="Download resume PDF" onClick={() => track('resume_download')}><Download size={18} />Download</a>
+        <a href={personalInfo.resume} target="_blank" rel="noopener noreferrer" className="ios-primary-action" onClick={() => track('resume_view')}><FileText size={18} />View resume<ArrowUpRight size={16} /></a>
+        <a href={personalInfo.resume} download={personalInfo.resumeFile} className="ios-secondary-action" onClick={() => track('resume_download')}><Download size={18} />Download PDF</a>
       </div>
       <Group title="Experience">
-        {experiences.map(exp => <div className="ios-resume-row" key={exp.company}><h3>{exp.role}</h3><p>{exp.company}</p><span>{exp.duration}</span></div>)}
+        {experiences.map(exp => <div className="ios-resume-row" key={exp.company}><h3>{exp.role}</h3><p>{exp.company}, {exp.type.toLowerCase()}</p><span>{exp.duration}</span></div>)}
       </Group>
       <Group title="Education">
         {education.map(edu => <div className="ios-resume-row" key={edu.degree}><h3>{edu.institution}</h3><p>{edu.degree}</p><span>{edu.duration}</span></div>)}
       </Group>
-      <Group title="Core skills"><p className="ios-prose">{skills.slice(0, 9).map(skill => skill.name).join(' · ')}</p></Group>
+      <Group title="Core skills"><p className="ios-prose">{skillGroups.slice(0, 2).flatMap(group => group.items).join(', ')}</p></Group>
       <p className="ios-section-footer">Open the PDF for the full resume.</p>
     </ScreenLayout>
   )
@@ -217,26 +229,26 @@ function ContactScreen({ onBack }: { onBack: () => void }) {
   const socialLinks = [
     { label: 'LinkedIn', description: 'Professional profile', icon: Linkedin, href: personalInfo.social.linkedin },
     { label: 'GitHub', description: 'Code & side projects', icon: Github, href: personalInfo.social.github },
-    { label: 'Twitter', description: 'Find me on Twitter', icon: Twitter, href: personalInfo.social.twitter },
+    { label: 'LeetCode', description: 'Problem solving', icon: Code2, href: personalInfo.social.leetcode },
+    { label: 'X', description: '@vishal_17_', icon: XIcon, href: personalInfo.social.x },
   ]
   return (
     <ScreenLayout title="Contact" subtitle="Have a role or a project in mind? Let’s talk." onBack={onBack}>
       <Group title="Email">
-        <div className="ios-email-card"><Mail size={23} /><a href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>{personalInfo.email}</a><p>The best way to reach me.</p></div>
+        <div className="ios-email-card"><Mail size={23} /><a href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>{personalInfo.email}</a><p>{personalInfo.replies}.</p></div>
         <div className="ios-email-actions"><a href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>Write an email<ArrowUpRight size={16} /></a><button onClick={() => void copyEmail()} aria-label="Copy email address">{copyState === 'copied' ? <Check size={16} /> : <Copy size={16} />}{copyState === 'copied' ? 'Copied' : 'Copy'}</button></div>
       </Group>
       <div className="ios-copy-status" role="status">{copyState === 'failed' ? 'Couldn’t copy. Select the email address above to send a message.' : copyState === 'copied' ? 'Email address copied.' : ''}</div>
       <Group title="Elsewhere">
-        {socialLinks.map(social => <a className="ios-menu-row" key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" onClick={() => track('contact_click', { label: social.label })}><span className="ios-social-icon"><social.icon size={21} strokeWidth={1.7} /></span><span className="ios-menu-text"><span>{social.label}</span><small>{social.description}</small></span><ExternalLink size={15} className="ios-chevron" /></a>)}
+        {socialLinks.map(social => <a className="ios-menu-row" key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" onClick={() => track('contact_click', { label: social.label })}><span className="ios-social-icon"><social.icon size={21} /></span><span className="ios-menu-text"><span>{social.label}</span><small>{social.description}</small></span><ExternalLink size={15} className="ios-chevron" /></a>)}
       </Group>
-      <p className="ios-location"><MapPin size={14} />Based in {personalInfo.location}</p>
     </ScreenLayout>
   )
 }
 
 function EducationScreen({ onBack }: { onBack: () => void }) {
   return (
-    <ScreenLayout title="Education" subtitle="Academic background and qualifications." onBack={onBack}>
+    <ScreenLayout title="Education" onBack={onBack}>
       {education.map(edu => <div key={edu.degree}>
         <section className="ios-group ios-study-card">
           <div className="ios-study-top"><span className="ios-eyebrow">UNDERGRADUATE</span></div>
@@ -244,8 +256,7 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
           <p className="ios-study-degree">{edu.degree}</p>
           <div className="ios-study-period"><span>Study period</span><strong>{edu.duration}</strong></div>
         </section>
-        {edu.achievements && <Group title="Academic result">{edu.achievements.map(achievement => <div className="ios-study-result" key={achievement}><span>Grade point average</span><strong>{achievement.replace(/^GPA:\s*/, '')}</strong></div>)}</Group>}
-        <Group title="Program"><p className="ios-prose">{edu.description}</p></Group>
+        <Group title="Academic result"><div className="ios-study-result"><span>Grade point average</span><strong>{edu.gpa}</strong></div></Group>
       </div>)}
     </ScreenLayout>
   )
@@ -256,42 +267,40 @@ export interface PhoneContentHandle {
 }
 
 export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean }>(function PhoneContent({ isDesktop = false }, ref) {
-  const [currentScreen, setCurrentScreen] = useState<Screen>('home')
+  const [{ screen: currentScreen, from }, setCurrent] = useState<{ screen: Screen; from?: Screen }>(() => ({ screen: readScreen() }))
   const [direction, setDirection] = useState(1)
-  const currentScreenRef = useRef<Screen>('home')
-  const backRequested = useRef(false)
   const reduceMotion = useReducedMotion()
   const touchStart = useRef<{ x: number; y: number } | null>(null)
-  useEffect(() => { window.history.replaceState({ screen: 'home' }, '') }, [])
+  useEffect(() => {
+    const name = currentScreen === 'home' ? '' : currentScreen === 'about' ? 'About' : currentScreen[0].toUpperCase() + currentScreen.slice(1)
+    document.title = name ? `${name} - ${personalInfo.name}` : siteTitle
+    return () => { document.title = siteTitle }
+  }, [currentScreen])
+  const show = (screen: Screen) => {
+    setDirection(screen === 'home' ? -1 : 1)
+    setCurrent(current => current.screen === screen ? current : { screen, from: current.screen })
+  }
   const navigate = (screen: Screen) => {
-    if (currentScreenRef.current === screen) return
+    if (currentScreen === screen) return
     haptic(10)
     track('screen_view', { screen, surface: isDesktop ? 'desktop-phone' : 'mobile-phone' })
-    currentScreenRef.current = screen
-    setDirection(1)
-    setCurrentScreen(screen)
-    window.history.pushState({ screen }, '')
+    window.history.pushState({ inside: true }, '', pathOf(screen) + window.location.search)
+    show(screen)
   }
   useImperativeHandle(ref, () => ({ openProjects: () => navigate('projects') }))
   const goBack = () => {
-    if (currentScreenRef.current === 'home') return
+    if (currentScreen === 'home') return
     haptic([8, 20, 8])
-    track('screen_back', { from: currentScreenRef.current })
-    backRequested.current = true
-    window.history.back()
+    track('screen_back', { from: currentScreen })
+    // Someone who arrived on a shared link has nothing to go back to here.
+    if (window.history.state?.inside) return window.history.back()
+    window.history.replaceState({}, '', '/' + window.location.search)
+    show('home')
   }
   useEffect(() => {
-    const handlePopState = (event: PopStateEvent) => {
-      const candidate = event.state?.screen
-      const screen: Screen = ['about', 'experience', 'projects', 'contact', 'resume', 'education'].includes(candidate) ? candidate : 'home'
-      if (currentScreenRef.current === screen) return
-      currentScreenRef.current = screen
-      setDirection(backRequested.current || screen === 'home' ? -1 : 1)
-      backRequested.current = false
-      setCurrentScreen(screen)
-    }
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
+    const update = () => show(readScreen())
+    window.addEventListener('popstate', update)
+    return () => window.removeEventListener('popstate', update)
   }, [])
   return (
     <div className="portfolio-surface"
@@ -306,12 +315,12 @@ export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean
         if (start && touch && touch.clientX - start.x > 90 && Math.abs(touch.clientY - start.y) < 60) goBack()
         touchStart.current = null
       }} onTouchCancel={() => { touchStart.current = null }}>
-
+      <Phone.Provider value={{ framed: isDesktop, from }}>
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         <motion.div key={currentScreen} custom={direction}
           variants={{ initial: (dir: number) => ({ x: reduceMotion ? 0 : dir > 0 ? '12%' : '-8%', opacity: 0 }), animate: { x: 0, opacity: 1 }, exit: (dir: number) => ({ x: reduceMotion ? 0 : dir > 0 ? '-8%' : '12%', opacity: 0 }) }}
           initial="initial" animate="animate" exit="exit" transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }} className="ios-screen-container">
-          {currentScreen === 'home' && <HomeScreen navigate={navigate} isDesktop={isDesktop} />}
+          {currentScreen === 'home' && <HomeScreen navigate={navigate} />}
           {currentScreen === 'about' && <AboutScreen onBack={goBack} />}
           {currentScreen === 'experience' && <ExperienceScreen onBack={goBack} />}
           {currentScreen === 'projects' && <ProjectsScreen onBack={goBack} />}
@@ -320,6 +329,7 @@ export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean
           {currentScreen === 'contact' && <ContactScreen onBack={goBack} />}
         </motion.div>
       </AnimatePresence>
+      </Phone.Provider>
     </div>
   )
 })

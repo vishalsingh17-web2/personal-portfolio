@@ -2,6 +2,8 @@
 
 A developer portfolio with two views on large screens. **Desktop** is a full page with experience, projects, about and contact. **Mobile** is an interactive 3D phone with the portfolio navigable inside it, and has its own address: `/?view=mobile`. Below 1024px the phone UI fills the screen directly.
 
+Each phone screen has its own address: `/experience`, `/projects`, `/resume`, `/about`, `/education` and `/contact`. `vercel.json` serves the page at each of them, and the desktop page opens the matching section. Add a new screen in both `vercel.json` and `src/lib/route.ts`.
+
 ## Tech Stack
 
 - **React 19** + **TypeScript** + **Vite**
@@ -13,8 +15,8 @@ A developer portfolio with two views on large screens. **Desktop** is a full pag
 ## Features
 
 - Desktop / Mobile switch; Three.js loads only when the Mobile view is opened
-- Desktop page that moves with the scroll: a Blender phone that turns to its lit screen, a small Blender scene that acts out each work statement, stacked projects with parallax, full details in dialogs, and a playable chess puzzle
-- Native scrolling throughout; with reduced motion the page is still and the projects are a plain list
+- Desktop page that moves with the scroll: a Blender phone that turns to its lit screen, a small Blender scene that acts out each work statement, projects with parallax, full details in dialogs, and a playable chess puzzle
+- Native scrolling throughout; with reduced motion the page is still
 - Original 3D phone with a titanium frame, polished edges, antenna bands and side buttons
 - Flat CSS phone with the same content when WebGL or the 3D files are unavailable
 - Interactive HTML overlay (portfolio content) synchronized with the 3D phone geometry
@@ -23,7 +25,8 @@ A developer portfolio with two views on large screens. **Desktop** is a full pag
 - iOS Settings-style grouped navigation, large titles, edge-swipe back, and reduced-motion-aware transitions
 - Sections: About, Experience, Projects, Education, Resume, Contact
 - View projects action in the Mobile view that opens the phone’s Projects screen
-- iOS status bar with live clock
+- The first screen’s words are in `index.html`, so they show before any code loads
+- iOS status bar with live clock on the showcase phone; real phones keep their own
 - Direct social links, email actions, and clipboard copy feedback
 - Fully responsive — mobile shows the phone UI fullscreen without downloading Three.js; desktop loads the 3D scene separately
 
@@ -60,6 +63,8 @@ pnpm preview
 
 ## Customisation
 
-All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skills`, and `education` there. The desktop page's short summaries and the picture for each role and project are in `src/components/site/story.ts`, matched by company name and project title; its other copy is in `src/components/site/PortfolioSite.tsx`.
+All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skillGroups`, and `education` there. The desktop page's short summaries and the picture for each role and project are in `src/components/site/story.ts`, matched by company name and project title; its other copy is in `src/components/site/PortfolioSite.tsx`.
+
+`public/og-image.png` (1200 x 630) is the picture shown when the site is shared, and `public/images/vishal.jpg` is the portrait.
 
 Place your resume PDF at `public/resume.pdf` to enable the Resume screen download/view buttons.

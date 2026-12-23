@@ -237,11 +237,15 @@ def view(at, target, lens, size, focus=None, fstop=2.8, shift=0.0):
     scene.render.resolution_x, scene.render.resolution_y = size
 
 
+# Always read from disk: device.blend carries an older screenshot under the same name.
+screens = {}
+
+
 def screen(name):
     display.hide_render = name is None
     if name:
         tex = next(n for n in display.active_material.node_tree.nodes if n.type == 'TEX_IMAGE')
-        tex.image = bpy.data.images.load(os.path.join(ROOT, f'blender/screens/{name}.png'), check_existing=True)
+        tex.image = screens.get(name) or screens.setdefault(name, bpy.data.images.load(os.path.join(ROOT, f'blender/screens/{name}.png')))
 
 
 def place(start, matrix):
@@ -380,20 +384,6 @@ def coin_mesh(mat):
     return mesh
 
 
-def finance():
-    """Coins stacked into a rising chart."""
-    paper('1f5a45')
-    studio((0, 0, 1), 1.05)
-    random.seed(4)
-    brass, steel = coin_mesh(BRASS), coin_mesh(STEEL)
-    for i, count in enumerate((2, 5, 4, 8, 12)):
-        for c in range(count):
-            coin = keep(bpy.data.objects.new('coin', steel if i in (1, 3) else brass))
-            coin.location = ((i - 2) * 1.42 + random.uniform(-.045, .045), (i - 2) * 0.5 + random.uniform(-.045, .045), 0.1 + c * 0.204)
-            coin.rotation_euler = (0, 0, random.uniform(0, 6))
-    view((-3.6, -10.5, 3.6), (0.2, 0, 1.05), 39, WIDE, focus=(0.9, 0, 1.0), fstop=2, shift=-0.23)
-
-
 def farm():
     """A seedling and the sensor that reads its soil."""
     paper('d9a441')
@@ -448,23 +438,6 @@ def leaf(at, yaw, length, lift):
     obj.modifiers.new('thickness', 'SOLIDIFY').thickness = 0.014
     for p in mesh.polygons:
         p.use_smooth = True
-
-
-def chat():
-    """Three tin cans on one string: a group chat."""
-    paper('2b4a5a')
-    studio((0, 0, .8), 1.05)
-    knot = Vector((0.1, -.1, .75))
-    for x, y, yaw, band in ((-1.6, -1.1, 205, CARD), (2.5, -.9, -28, MARIGOLD), (.7, 2.6, 78, RED)):
-        start = len(made)
-        ribs = [(.8 + (.018 if i % 2 else 0), .12 + i * .05) for i in range(5)] + [(.8 + (.018 if i % 2 else 0), 1.68 + i * .05) for i in range(5)]
-        turned([(0, .06), (.74, .06), (.74, .06), (.76, 0), (.82, 0), (.82, .06), (.8, .1)] + ribs + [(.8, 1.94), (.83, 1.98), (.83, 2.02), (.78, 2.02), (.77, 1.98), (.77, .1), (0, .1)], (0, 0, 0), STEEL, 1)
-        turned([(.812, .42), (.812, .42), (.812, 1.6), (.812, 1.6)], (0, 0, 0), band, 0)
-        place(start, move(x, y, .83) @ spin(yaw, 'Z') @ spin(90, 'Y'))
-        away = Vector((x, y, .83))
-        tube([away + (knot - away).normalized() * -.1, away.lerp(knot, .5) - Vector((0, 0, .1)), knot], .025, IVORY)
-    ball(.075, knot, IVORY)
-    view((-2.4, -12.5, 6.2), (0.75, 0, .7), 35, WIDE, focus=(0, -.8, .9), fstop=2.4, shift=-0.2)
 
 
 def fall():
@@ -960,7 +933,7 @@ def sequence(build, count):
     steady(folder)
 
 
-jobs = {f.__name__: lambda f=f: still(f) for f in (storage, finance, fall, farm, chat, chess)}
+jobs = {f.__name__: lambda f=f: still(f) for f in (storage, fall, farm, chess)}
 jobs['turn'] = lambda: sequence(turn, 95)
 for act in (live, calendar, faster, query, flagged, agents, forms, payment, release, locked):
     jobs[act.__name__] = lambda f=act: sequence(f, 59)

@@ -3,14 +3,25 @@ import { easeInOut, easeOut, motion, useMotionValue, useSpring, useTransform } f
 import { track } from '@vercel/analytics'
 import { ArrowDown, ArrowRight } from 'lucide-react'
 import { personalInfo } from '@/data/portfolio-data'
+import type { Screen } from '@/lib/route'
+import { ResumeLinks } from './ResumeLinks'
 import { Sequence } from './Sequence'
 import { useProgress, useStill } from './scroll'
 
 const ease = [0.2, 0.8, 0.2, 1] as const
-const enter = (delay: number) => ({ initial: { opacity: 0, y: 28 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay, ease } })
+
+// Where the lit screen's rows sit in the last frame of the turn, in percent of the picture.
+const rows: { screen: Screen; label: string; top: number }[] = [
+  { screen: 'experience', label: 'Experience', top: 23.4 },
+  { screen: 'projects', label: 'Projects', top: 30.5 },
+  { screen: 'resume', label: 'Resume', top: 37.6 },
+  { screen: 'about', label: 'About Me', top: 50.3 },
+  { screen: 'education', label: 'Education', top: 57.4 },
+  { screen: 'contact', label: 'Contact', top: 64.5 },
+]
 
 // The phone turns from its back to its lit screen, ending where the Mobile view begins.
-export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => void; onPhoneIntent: () => void }) {
+export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: (screen?: Screen) => void; onPhoneIntent: () => void }) {
   const still = useStill()
   const [ref, progress] = useProgress<HTMLElement>(['start start', 'end end'])
   const turn = useTransform(progress, [0.02, 0.76], [0, 1])
@@ -18,14 +29,15 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => voi
   const phoneY = useTransform(progress, [0, 0.5], ['3vh', '1.5vh'], { ease: easeInOut })
   const phoneScale = useTransform(progress, [0, 0.8], [1.12, 0.94], { ease: easeInOut })
   const introX = useTransform(progress, [0, 0.3], ['0vw', '-14vw'])
-  const introOpacity = useTransform(progress, [0.06, 0.24], [1, 0])
-  const introEvents = useTransform(progress, value => value > 0.2 ? 'none' : 'auto')
-  const introVisible = useTransform(progress, value => value > 0.24 ? 'hidden' : 'visible')
+  const introOpacity = useTransform(progress, [0.15, 0.22], [1, 0]) // quick, so the words are never left half faded
+  const introEvents = useTransform(progress, value => value > 0.15 ? 'none' : 'auto')
+  const introVisible = useTransform(progress, value => value > 0.22 ? 'hidden' : 'visible')
   const leftX = useTransform(progress, [0.24, 0.62, 1], ['-52vw', '0vw', '3vw'], { ease: easeOut })
   const rightX = useTransform(progress, [0.24, 0.62, 1], ['52vw', '0vw', '-3vw'], { ease: easeOut })
-  const outroOpacity = useTransform(progress, [0.7, 0.82], [0, 1])
+  const outroOpacity = useTransform(progress, [0.7, 0.74], [0, 1])
   const outroY = useTransform(progress, [0.7, 0.84], [30, 0])
   const outroVisible = useTransform(progress, value => value < 0.7 ? 'hidden' : 'visible')
+  const rowsVisible = useTransform(progress, value => value < 0.78 ? 'hidden' : 'visible')
   const boardY = useTransform(progress, [0, 1], ['0%', '-22%'])
 
   // The phone leans a little towards the cursor.
@@ -58,29 +70,31 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: () => voi
 
         <motion.div className="opening-phone" style={still ? { x: '25vw' } : { x: phoneX, y: phoneY, scale: phoneScale }}>
           <motion.div style={{ x: leanX, y: leanY }}>
-            <motion.div initial={{ opacity: 0, y: 90 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.3, delay: 0.1, ease }}>
+            <motion.div className="opening-turn" initial={{ opacity: 0, y: 90 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.3, delay: 0.1, ease }}>
               <Sequence name="turn" count={95} width={1100} height={1400} progress={turn} still={still ? 94 : undefined} />
+              <motion.div className="opening-rows" style={{ visibility: still ? 'visible' : rowsVisible }}>
+                {rows.map(({ screen, label, top }) => <button key={screen} type="button" style={{ top: `${top}%` }} aria-label={`Open ${label} on the phone`} onClick={() => onOpenPhone(screen)} onPointerEnter={onPhoneIntent} onFocus={onPhoneIntent} />)}
+              </motion.div>
             </motion.div>
           </motion.div>
         </motion.div>
 
         <motion.div className="site-wrap opening-intro" style={still ? undefined : { x: introX, opacity: introOpacity, pointerEvents: introEvents, visibility: introVisible }}>
-          <motion.p {...enter(0.35)} className="site-status">Available for work</motion.p>
+          {/* These words are already on screen from index.html, so they do not animate in again. */}
+          <p className="site-status">{personalInfo.title}</p>
           <h1 id="hero-title">
-            <span className="rise"><motion.span initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 1, ease }}>Hi, I’m</motion.span></span>{' '}
-            <span className="rise"><motion.span initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 1, delay: 0.09, ease }}>{personalInfo.name}.</motion.span></span>
+            <span>Hi, I’m</span> <span>{personalInfo.firstName}.</span>
           </h1>
-          {/* Slides without fading, so the browser can count it as shown straight away. */}
-          <motion.p {...enter(0)} initial={{ y: 28 }} className="opening-lead">I build mobile apps. I’m a React Native engineer in Bengaluru, working on the Best Buy app that millions of people use. Away from the keyboard it’s chess, music and travel.</motion.p>
-          <motion.div {...enter(0.42)} className="site-actions">
+          <p className="opening-lead">{personalInfo.proof} I live in Bengaluru, and away from the keyboard it’s chess, music and travel.</p>
+          <div className="site-actions">
             <a className="site-btn site-btn-main" href="#work" onClick={() => track('hero_projects_click')}>See my work<ArrowDown size={18} aria-hidden="true" /></a>
-            <a className="site-btn site-btn-plain" href="/resume.pdf" download="Vishal_Resume.pdf" onClick={() => track('resume_download')}>Download resume</a>
-          </motion.div>
+            <ResumeLinks />
+          </div>
         </motion.div>
 
         <motion.div className="opening-outro" style={still ? undefined : { opacity: outroOpacity, y: outroY, visibility: outroVisible }}>
-          <p>This phone works. Everything on this page is inside it too.</p>
-          <button type="button" className="site-btn site-btn-plain" onClick={onOpenPhone} onPointerEnter={onPhoneIntent} onFocus={onPhoneIntent}>Try the phone<ArrowRight size={18} aria-hidden="true" /></button>
+          <p>This phone works. Tap a row, or open it to look around.</p>
+          <button type="button" className="site-btn site-btn-plain" onClick={() => onOpenPhone()} onPointerEnter={onPhoneIntent} onFocus={onPhoneIntent}>Try the phone<ArrowRight size={18} aria-hidden="true" /></button>
         </motion.div>
       </div>
     </section>

@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useTransform } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import { ArrowUpRight, Check, Copy } from 'lucide-react'
-import { education, personalInfo, skills } from '@/data/portfolio-data'
+import { education, personalInfo, skillGroups } from '@/data/portfolio-data'
+import { readScreen, sectionOf, type Screen } from '@/lib/route'
 import { preloadPhoneView, type View } from '@/lib/view'
 import { ChessPuzzle } from './ChessPuzzle'
 import { Tags } from './lists'
@@ -10,6 +11,7 @@ import { Drift, Rise, Statement } from './motion'
 import { useProgress, useStill } from './scroll'
 import { Opening } from './Opening'
 import { Projects } from './Projects'
+import { ResumeLinks } from './ResumeLinks'
 import { SiteHeader } from './SiteHeader'
 import { socials } from './socials'
 import { Work } from './Work'
@@ -66,11 +68,11 @@ function Closing() {
           <a className="site-btn site-btn-main" href={`mailto:${personalInfo.email}`} onClick={() => track('contact_click', { label: 'Email' })}>Write an email<ArrowUpRight size={18} aria-hidden="true" /></a>
           <CopyEmail />
         </div>
+        <p className="closing-replies">{personalInfo.replies}.</p>
         <div className="closing-links">
-          <p>{personalInfo.name} Singh, {personalInfo.location}</p>
+          <div className="closing-resume"><ResumeLinks /></div>
           <nav aria-label="Elsewhere">
-            {socials.slice(0, 3).map(({ label, href }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={() => track('contact_click', { label })}>{label}</a>)}
-            <a href="/resume.pdf" target="_blank" rel="noopener noreferrer" onClick={() => track('resume_view')}>Resume</a>
+            {socials.slice(0, 4).map(({ label, href }) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={() => track('contact_click', { label })}>{label}</a>)}
           </nav>
         </div>
       </div>
@@ -78,7 +80,7 @@ function Closing() {
   )
 }
 
-export default function PortfolioSite({ onViewChange }: { onViewChange: (view: View) => void }) {
+export default function PortfolioSite({ onViewChange }: { onViewChange: (view: View, screen?: Screen) => void }) {
   const [study] = education
 
   // The phone layouts lock the page; this one scrolls.
@@ -88,6 +90,8 @@ export default function PortfolioSite({ onViewChange }: { onViewChange: (view: V
   }, [])
   // The page renders after the browser has already looked for the link's target.
   useEffect(() => {
+    // A link to a phone screen, such as /projects, opens the matching section here.
+    if (readScreen() !== 'home') window.history.replaceState({}, '', `/${window.location.search}#${sectionOf[readScreen()]}`)
     if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
   }, [])
 
@@ -95,24 +99,26 @@ export default function PortfolioSite({ onViewChange }: { onViewChange: (view: V
     <div className="site">
       <SiteHeader view="site" onViewChange={onViewChange} />
       <main id="top" tabIndex={-1}>
-        <Opening onOpenPhone={() => onViewChange('phone')} onPhoneIntent={preloadPhoneView} />
+        <Opening onOpenPhone={screen => onViewChange('phone', screen)} onPhoneIntent={preloadPhoneView} />
         <Work />
         <Projects />
         <section id="about" className="site-section" aria-labelledby="about-title">
           <div className="site-wrap">
             <h2 id="about-title"><Rise>A bit about me</Rise></h2>
-            <Statement>I’ve been making apps for more than three years, in React Native, Flutter, and native Android and iOS. I like the kind that help a business and make people’s lives better.</Statement>
+            <Statement>{personalInfo.bio.join(' ')}</Statement>
           </div>
           <ChessBand />
           <div className="site-wrap about">
             <Drift by={36} className="about-facts">
+              <img className="about-photo" src="/images/vishal.jpg" alt={personalInfo.name} width="440" height="440" loading="lazy" />
               <h3>What I work with</h3>
-              <Tags items={skills.map(skill => skill.name)} />
+              <dl className="about-skills">{skillGroups.map(group => <div key={group.label}><dt>{group.label}</dt><dd><Tags items={group.items} /></dd></div>)}</dl>
               <h3>Where I studied</h3>
-              <p>{study.institution}. {study.degree}, {study.duration.replace(' - ', ' to ')}, with a {study.achievements?.[0].replace(':', ' of').replace(' / 10.0', ' out of\u00a010')}.</p>
+              <p>{study.institution}. {study.degree}, {study.duration}, with a GPA of {study.gpa.replace(' / ', ' out of\u00a0')}.</p>
             </Drift>
             <div className="about-chess">
-              <h3>I also play chess. Your move.</h3>
+              <h3>And one for fun: a chess puzzle</h3>
+              <p>I play chess when I’m not working. This one takes a single move. Press the piece, then the square.</p>
               <ChessPuzzle />
             </div>
           </div>

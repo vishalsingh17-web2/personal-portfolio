@@ -67,12 +67,13 @@ export function ExperienceCard({ experience: exp, current }: { experience: Exper
             {exp.logo && <img src={exp.logo} alt="" className="ios-company-logo" />}
             <a href={exp.companyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Visit ${exp.company} (opens in a new tab)`}>{exp.company}<ArrowUpRight size={14} aria-hidden="true" /></a>
           </div>
-          <span className="ios-date">{exp.duration}</span>
+          <span className="ios-date">{exp.duration} · {exp.type}</span>
           {current && <span className="ios-current">Current role</span>}
         </div>
       </header>
       <div className="ios-career-body">
         <p className="ios-career-lead"><EmphasizedText text={exp.description[featuredIndex]} limit={1} /></p>
+        {exp.apps && <p className="ios-app-links">The app: {exp.apps.map(app => <a key={app.label} href={app.href} target="_blank" rel="noopener noreferrer">{app.label}<ArrowUpRight size={14} aria-hidden="true" /></a>)}</p>}
         {exp.nativeBridge && <NativeBridge />}
         {visibleIndices.length > 0 && <ContributionList items={visibleIndices.map(index => exp.description[index])} />}
         <details className="ios-disclosure">

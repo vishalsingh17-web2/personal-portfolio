@@ -5,7 +5,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Vishal Singh - Full Stack Mobile Developer building React Native, Flutter, Android, iOS, and TypeScript experiences." />
+    <meta name="description" content="Vishal Singh, React Native and mobile engineer in Bengaluru, working on the Best Buy app, which serves more than 50 million users." />
     <meta name="author" content="Vishal Singh" />
     <meta name="theme-color" media="(max-width: 1023px)" content="#030712" />
     <meta name="theme-color" media="(min-width: 1024px)" content="#164334" />
@@ -26,14 +26,17 @@
     <meta property="og:site_name" content="Vishal Singh Portfolio" />
     <meta property="og:url" content="https://vishalsingh.vercel.app/" />
     <meta property="og:title" content="Vishal Singh - React Native & Mobile Engineer" />
-    <meta property="og:description" content="Interactive portfolio with a 3D iPhone built in React, TypeScript, React Three Fiber, and Framer Motion." />
-    <meta property="og:image" content="https://vishalsingh.vercel.app/og-image.svg" />
+    <meta property="og:description" content="I work on the Best Buy app, which serves more than 50 million users. See my work, projects and resume." />
+    <meta property="og:image" content="https://vishalsingh.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Vishal Singh, React Native and mobile engineer" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Vishal Singh - React Native & Mobile Engineer" />
-    <meta name="twitter:description" content="Interactive portfolio with a 3D iPhone built in React, TypeScript, React Three Fiber, and Framer Motion." />
-    <meta name="twitter:image" content="https://vishalsingh.vercel.app/og-image.svg" />
-    <meta name="twitter:creator" content="@Vishal_17_" />
+    <meta name="twitter:description" content="I work on the Best Buy app, which serves more than 50 million users. See my work, projects and resume." />
+    <meta name="twitter:image" content="https://vishalsingh.vercel.app/og-image.png" />
+    <meta name="twitter:creator" content="@vishal_17_" />
 
     <script type="application/ld+json">
       {
@@ -41,7 +44,7 @@
         "@type": "Person",
         "name": "Vishal Singh",
         "url": "https://vishalsingh.vercel.app/",
-        "jobTitle": "Full Stack Mobile Developer",
+        "jobTitle": "React Native & Mobile Engineer",
         "email": "mailto:work.vishal.dev@gmail.com",
         "address": {
           "@type": "PostalAddress",
@@ -51,13 +54,53 @@
         "sameAs": [
           "https://github.com/vishalsingh17-web2",
           "https://linkedin.com/in/vishal-singh-1703",
-          "https://twitter.com/Vishal_17_"
+          "https://x.com/vishal_17_",
+          "https://leetcode.com/Vishal_Singh_17/"
         ]
       }
     </script>
     <title>Vishal Singh - React Native & Mobile Engineer</title>
+    <style>
+      /* The first screen's words, shown until the page itself is ready. Sizes match Opening.tsx and the phone's first screen. */
+      #boot { position: fixed; inset: 0; z-index: 1; margin: 0; background: #09090b; color: #c2c2cc; font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; }
+      #boot > div { max-width: 604px; margin: 0 auto; padding: 42px 39px; }
+      #boot p { margin: 18px 0 0; }
+      #boot .who { display: flex; align-items: center; gap: 16px; }
+      #boot .who p { margin-top: 5px; line-height: 1.4; }
+      #boot img { width: 72px; height: 72px; border-radius: 50%; }
+      #boot h1 { margin: 0; color: #f4f4f7; font-size: 30px; font-weight: 650; line-height: 1.15; letter-spacing: -.035em; }
+      #boot .wide { display: none; }
+      #boot a { color: inherit; }
+      @media (min-width: 1024px) {
+        #boot { background: #164334; color: #d3dccf; font: 20px/1.55 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; }
+        #boot > div { display: grid; align-content: center; box-sizing: border-box; width: min(100% - 160px, 1280px); max-width: none; height: 100%; padding: 40px 0 82px; }
+        #boot .status { margin: 0 0 18px; font-size: 14px; line-height: 20px; padding-left: 18px; }
+        #boot h1 { color: #f6f0e0; font-size: clamp(76px, 10vw, 176px); font-weight: 600; font-stretch: 114%; line-height: .98; letter-spacing: -.045em; }
+        #boot p { max-width: 27em; margin: 26px 0 0; }
+        #boot .wide { display: revert; }
+        #boot .small { display: none; }
+      }
+      @media (min-width: 1024px) and (max-width: 1279px) {
+        #boot > div { width: calc(100% - 96px); }
+        #boot p:not(.status) { max-width: 22em; font-size: 18px; }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot">
+      <div>
+        <p class="wide status">React Native &amp; Mobile Engineer</p>
+        <div class="who">
+          <img class="small" src="/images/vishal.jpg" alt="" width="72" height="72" />
+          <div>
+            <h1><span class="wide">Hi, I’m<br />Vishal.</span><span class="small">Vishal Singh</span></h1>
+            <p class="small">React Native &amp; Mobile Engineer</p>
+          </div>
+        </div>
+        <p>I work on the Best Buy app, which serves more than 50 million users. Before that, I spent three years on React Native apps at Affinsys AI.<span class="wide"> I live in Bengaluru, and away from the keyboard it’s chess, music and travel.</span></p>
+        <noscript><p>This page needs JavaScript. My <a href="/resume.pdf">resume</a> has everything, or write to <a href="mailto:work.vishal.dev@gmail.com">work.vishal.dev@gmail.com</a>.</p></noscript>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -21,7 +21,7 @@ export function Rise({ children, delay = 0 }: { children: ReactNode; delay?: num
 }
 
 function Word({ progress, from, to, children }: { progress: MotionValue<number>; from: number; to: number; children: string }) {
-  const opacity = useTransform(progress, [from, to], [0.16, 1])
+  const opacity = useTransform(progress, [from, to], [0.62, 1]) // the dimmest still reads clearly
   return <><motion.span style={{ opacity }}>{children}</motion.span>{' '}</>
 }
 

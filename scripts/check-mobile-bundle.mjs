@@ -17,7 +17,7 @@ function visit(key) {
   assert.ok(chunk, `Missing manifest entry: ${key}`)
   assert.ok(!desktopEntries.includes(key) && chunk.name !== 'three', `Desktop code leaked into the mobile dependency graph: ${key}`)
   for (const dependency of chunk.imports ?? []) visit(dependency)
-  // The phone app and splash load on mobile; the desktop-only lazy entries do not.
+  // The phone app loads on mobile; the desktop-only lazy entries do not.
   for (const dependency of chunk.dynamicImports ?? []) {
     if (!desktopEntries.includes(dependency)) visit(dependency)
   }

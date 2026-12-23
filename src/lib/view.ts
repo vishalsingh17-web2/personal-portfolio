@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { track } from '@vercel/analytics'
+import { pathOf, type Screen } from './route'
 
 // 'site' is the full desktop page, 'phone' is the interactive 3D phone. Narrow screens ignore both.
 export type View = 'site' | 'phone'
@@ -26,6 +27,7 @@ export function useIsDesktop() {
 }
 
 // The view lives in the URL, so a link can open either one and Back returns to the last.
+// The phone can be opened on a given screen.
 export function useView() {
   const [view, setView] = useState(readView)
   useEffect(() => {
@@ -33,10 +35,11 @@ export function useView() {
     window.addEventListener('popstate', update)
     return () => window.removeEventListener('popstate', update)
   }, [])
-  const changeView = useCallback((next: View) => {
+  const changeView = useCallback((next: View, screen: Screen = 'home') => {
     if (next === readView()) return
     const url = new URL(window.location.href)
     url.hash = ''
+    url.pathname = pathOf(next === 'phone' ? screen : 'home')
     if (next === 'phone') url.searchParams.set('view', 'mobile')
     else url.searchParams.delete('view')
     window.history.pushState({}, '', url)

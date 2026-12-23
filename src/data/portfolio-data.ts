@@ -1,7 +1,6 @@
 import bestBuyLogo from '@/assets/best_buy.png'
 import affinsysLogo from '@/assets/affinsys.png'
 import treevedLogo from '@/assets/treeved.png'
-import cruvLogo from '@/assets/cruv.png'
 
 export interface Experience {
   title: string;
@@ -9,9 +8,11 @@ export interface Experience {
   companyUrl: string;
   logo?: string;
   role: string;
+  type: string;
   duration: string;
   description: string[];
   skills: string[];
+  apps?: { label: string; href: string }[];
   nativeBridge?: boolean;
   contributionGroups?: { title: string; indices: number[] }[];
 }
@@ -19,52 +20,60 @@ export interface Experience {
 export interface Project {
   title: string;
   description: string;
+  year?: string;
+  part: string;
+  problem: string;
+  approach: string;
+  outcome: string;
   highlights: string[];
   techStack: string[];
-  link?: string;
   github?: string;
-  image?: string;
-  funfacts?:string[]
+  note?: string;
 }
 
+// The one source for both views. Facts here match public/resume.pdf.
 export const personalInfo = {
-  name: "Vishal",
-  title: "Full Stack Mobile Developer",
-  tagline: "React Native engineer shipping mobile features at Best Buy and cutting build time with backend-driven UI",
-  email: "work.vishal.dev@gmail.com",
-  location: "Bengaluru, India",
-  bio: `I'm a passionate mobile developer with expertise in React Native, Flutter, and native Android/iOS development.
-        I've been building apps for 3+ years, focusing on creating seamless user experiences that help businesses
-        succeed while making people's lives better.`,
+  name: 'Vishal Singh',
+  firstName: 'Vishal',
+  title: 'React Native & Mobile Engineer',
+  proof: 'I work on the Best Buy app, which serves more than 50 million users. Before that, I spent three years on React Native apps at Affinsys AI.',
+  email: 'work.vishal.dev@gmail.com',
+  location: 'Bengaluru, India',
+  replies: 'Bengaluru (IST), usually replies within 24 hours',
+  bio: [
+    'I work on the Best Buy app, which serves more than 50 million users. I’ve added Live Activities, native calendar events and faster loading.',
+    'Before that, at Affinsys AI, I worked on Project Autogen, a form builder that cut development time by 60%.',
+    'I’ve been building mobile apps for more than four years, in React Native, Flutter, and native Android and iOS.',
+  ],
+  resume: '/resume.pdf',
+  resumeFile: 'Vishal_Singh_Resume.pdf',
   social: {
-    github: "https://github.com/vishalsingh17-web2",
-    linkedin: "https://linkedin.com/in/vishal-singh-1703",
-    twitter: "https://twitter.com/Vishal_17_",
+    github: 'https://github.com/vishalsingh17-web2',
+    linkedin: 'https://linkedin.com/in/vishal-singh-1703',
+    x: 'https://x.com/vishal_17_',
+    leetcode: 'https://leetcode.com/Vishal_Singh_17/',
   },
 };
 
-export const skills = [
-  { name: "React Native", level: 95, category: "Mobile" },
-  { name: "Flutter", level: 88, category: "Mobile" },
-  { name: "React", level: 92, category: "Frontend" },
-  { name: "TypeScript", level: 90, category: "Language" },
-  { name: "Node.js", level: 82, category: "Backend" },
-  { name: "Redux", level: 88, category: "State" },
-  { name: "Firebase", level: 85, category: "Backend" },
-  { name: "Android", level: 78, category: "Mobile" },
-  { name: "iOS", level: 75, category: "Mobile" },
-  { name: "Jest", level: 80, category: "Testing" },
-  { name: "Git", level: 90, category: "Tools" },
-  { name: "Webpack", level: 75, category: "Tools" },
+// Grouped by where each was used, so the depth is clear.
+export const skillGroups = [
+  { label: 'In my current job', items: ['React Native', 'TypeScript', 'JavaScript', 'GraphQL', 'Swift', 'Kotlin'] },
+  { label: 'Shipped in earlier jobs', items: ['Flutter', 'React', 'Redux', 'Firebase', 'Jest', 'GitHub Actions', 'Fastlane'] },
+  { label: 'From projects and study', items: ['Python', 'Flask', 'Jetpack Compose', 'C', 'C++'] },
 ];
 
 export const experiences: Experience[] = [
   {
     title: 'Best Buy',
     company: 'Best Buy',
-    companyUrl: 'https://www.linkedin.com/company/best-buy/mycompany/',
+    companyUrl: 'https://www.bestbuy.com/?intl=nosplash',
     logo: bestBuyLogo,
     role: 'Software Engineer',
+    type: 'Full time',
+    apps: [
+      { label: 'App Store', href: 'https://apps.apple.com/us/app/best-buy/id314855255' },
+      { label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=com.bestbuy.android' },
+    ],
     nativeBridge: true,
     contributionGroups: [
       { title: 'Features and native code', indices: [0, 1, 2, 3] },
@@ -85,7 +94,7 @@ export const experiences: Experience[] = [
       'Designed and deployed AI agents and agentic workflows to automate developer tooling, troubleshooting and day-to-day engineering tasks.',
       'Highlighted problems and worked through them with product, QA and backend teams.',
     ],
-    duration: 'Sept 2025 - Present',
+    duration: 'Sept 2025 – Present',
     skills: [
   // Mobile & Frontend
       "React Native",
@@ -107,15 +116,16 @@ export const experiences: Experience[] = [
     ],
   },
   {
-    title: 'Affinsys AI Pvt Ltd.',
+    title: 'Affinsys AI',
     company: 'Affinsys AI',
-    companyUrl: 'https://www.linkedin.com/company/affinsys-ai/mycompany/',
+    companyUrl: 'https://www.affinsys.com/',
     logo: affinsysLogo,
-    role: 'Software Developer',
-    duration: 'Oct 2022 - Sept 2025',
+    role: 'Android Developer',
+    type: 'Internship, then full time',
+    duration: 'Oct 2022 – Sept 2025',
     description: [
       'Led React Native app development from scratch in TypeScript, shaping architecture, feature delivery, and release readiness across multiple client projects.',
-      'Built Project Autogen, a backend-driven form builder using JSON rendering, and reduced feature development time by 60% for form-heavy workflows.',
+      'Worked on Project Autogen, a backend-driven form builder using JSON rendering, which reduced development time by 60%.',
       'Designed payment processors with the Strategy pattern and state-based retry handling to make payment failures explicit, recoverable, and easier to extend.',
       'Automated Android delivery with GitHub Actions and Fastlane, replacing manual release steps with a repeatable CI/CD pipeline.',
       'Implemented Native Modules and Turbo Modules to bridge React Native with platform-specific APIs when JavaScript alone was not enough.',
@@ -181,10 +191,11 @@ export const experiences: Experience[] = [
   {
     title: 'TreeVed',
     company: 'TreeVed',
-    companyUrl: 'https://www.linkedin.com/company/treeved-sarvlok/about/',
+    companyUrl: 'https://www.treeved.com/',
     logo: treevedLogo,
-    role: 'Flutter Developer Intern',
-    duration: 'Jan 2022 - Apr 2022',
+    role: 'Flutter Developer',
+    type: 'Internship',
+    duration: 'Jan 2022 – Apr 2022',
     description: [
       'Delivered new Flutter screens and fixes across a 4-month internship while learning to ship against an existing codebase.',
       'Strengthened app architecture with Provider and Bloc-based state management patterns for more maintainable feature work.',
@@ -192,121 +203,69 @@ export const experiences: Experience[] = [
     ],
     skills: ['Flutter', 'Dart', 'Bloc', 'Provider', 'Firebase'],
   },
-  {
-    title: 'Cruv',
-    company: 'Cruv',
-    companyUrl: 'https://www.linkedin.com/company/cruv/about/',
-    logo: cruvLogo,
-    role: 'Flutter Developer Intern',
-    duration: 'Nov 2021 - Jan 2022',
-    description: [
-      'Built pixel-accurate Flutter interfaces from design specs with close attention to spacing, alignment, and interaction details.',
-      'Used Dart isolates to move heavy background work off the main thread and keep the UI responsive.',
-      'Handled API work in separate memory threads with isolates to reduce UI jank during network-heavy flows.',
-    ],
-    skills: ['Flutter', 'Dart', 'Isolates', 'Performance Optimization'],
-  },
 ]
 
+// Years come from the dates of the public repositories.
 export const projects: Project[] = [
   {
-    title: "Cloud Storage",
-    description: "Cloud storage solution with file upload, download, and sharing features",
+    title: 'Personal Server',
+    description: 'A private cloud that runs on an Android phone',
+    part: 'Everything: server, web app and deployment',
+    problem: 'Keeping your own files online usually means buying a NAS.',
+    approach: 'A spare Android phone runs a Flask API and a React web app. Cloudflare Tunnels makes it public, Tailscale keeps a private way in, and GitHub Actions ships each update without downtime.',
+    outcome: 'Files, media and spending in one private app, with 30+ tools that let an AI assistant answer questions about my transactions.',
     highlights: [
-      "Architected and implemented a secure, multi-user cloud storage backend using Flask, supporting file upload, download, preview, streaming (with range support), search, and directory management.",
-      "Designed and enforced robust per-user storage quota management with dynamic usage calculation and reserved disk space for custom quotas.",
-      "Built RESTful API endpoints for all major file operations, including upload, download, preview, stream, search, delete, rename, and folder creation.",
-      "Integrated authentication, rate limiting, and middleware to secure file operations and ensure fair resource usage.",
-      "Developed utility modules for efficient storage calculation, file metadata extraction, and file type detection.",
-      "Enabled scalable configuration via JSON-based rules for user quotas, credentials, and operational policies.",
-      "Automated CI/CD pipelines using GitHub Actions to run tests, lint code, manage secrets, and deploy on every push or pull request.",
-      "Created shell scripts for local server management and credential handling, streamlining developer onboarding and environment setup.",
-      "Built a modern, responsive file manager frontend using React 19, TypeScript 5, Vite, Tailwind CSS, Radix UI, and Framer Motion.",
-      "Implemented advanced file management UX including drag-and-drop uploads, real-time progress tracking, previews, theming (light/dark), Zustand state management, TanStack Query synchronization, and shareable links with React Router."
+      'Built a Flask REST API with JWT authentication, Google OAuth, per-user storage quotas and configurable rate limiting.',
+      'Built a React and TypeScript PWA with drag-and-drop uploads, video streaming, image preview, shareable directory links, and dark and light themes.',
+      'Managed server processes with PM2 and automated zero-downtime releases with a GitHub Actions webhook.',
+      'Read bank emails from Gmail, sorted each expense with rules, and charted the spending.',
+      'Added a Gemini chat assistant with streaming replies, and an MCP server that exposes 30+ transaction tools.',
+      'Added dashboards for movies, music and TV shows, a process monitor and code snippet sharing.',
     ],
-    techStack: ["Flask", "Python", "React", "TypeScript", "Vite", "Tailwind CSS", "ShadCN", "Zustand", "TanStack Query", "GitHub Actions"],
-    funfacts: [
-      "- This whole project was deployed on my spare android device initially, before moving to my VPS.",
-      "- You can use it as PWA on your phone too!"
-    ]
+    techStack: ['Flask', 'Python', 'React', 'TypeScript', 'PM2', 'Cloudflare Tunnels', 'Tailscale', 'GitHub Actions', 'Google OAuth', 'Gmail API', 'Gemini', 'MCP'],
+    note: 'It started on a spare Android phone and later moved to a VPS. You can install it on your phone as an app.',
   },
   {
-    title: "Personal Finance dashboard",
-    description: "Personal finance dashboard with expense tracking and budgeting features",
+    title: 'Fall Detection',
+    description: 'Recognises a fall from a phone’s motion sensors',
+    year: '2022',
+    part: 'Dataset, models and Flutter app',
+    problem: 'A phone has to tell a real fall from everyday movement, using only its own sensors.',
+    approach: 'I recorded my own dataset with a Flutter app that reads the accelerometer, gyroscope and magnetometer, then trained models on it and served them from Django.',
+    outcome: '99.25% accuracy with a Random Forest.',
     highlights: [
-      "Built a secure, multi-user personal finance dashboard for viewing, searching, and categorizing transactions.",
-      "Automated transaction ingestion using custom regex parsers for bank statements and email notifications (HDFC, ICICI).",
-      "Implemented dynamic transaction categorization with merchant rules, amount thresholds, and manual overrides.",
-      "Developed RESTful APIs for transactions, categories, search, and reporting.",
-      "Integrated Google OAuth2 and Gmail API for secure authentication and automatic transaction sync.",
-      "Built an analytics dashboard with summary metrics, category breakdowns, and interactive charts.",
-      "Implemented advanced filters (date, type, payment mode, category) and real-time data refresh.",
-      "Automated CI/CD with GitHub Actions and enforced role-based access control."
+      'Created the dataset with a Flutter app that reads the accelerometer, gyroscope and magnetometer.',
+      'Reached 99.25% accuracy with a Random Forest classifier.',
+      'Served the model from Django and connected it to the Flutter app.',
+      'The app predicts falls and daily activities: walking, sitting, standing and running.',
     ],
-    techStack: ["Flask", "Python", "React", "TypeScript", "Vite", "Tailwind CSS", "ShadCN", "Zustand", "TanStack Query", "GitHub Actions", "Google OAuth2", "Gmail API"],
+    techStack: ['Flutter', 'Python', 'Django', 'Machine Learning', 'TensorFlow'],
+    github: 'https://github.com/vishalsingh17-web2/IoT-domain',
   },
   {
-    title: "Fall Detection System",
-    description: "ML/DL powered fall detection system using smartphone sensors",
+    title: 'IoT Smart Farming',
+    description: 'Checks the soil and runs the water pump from an app',
+    year: '2021–2022',
+    part: 'Sensor board, Firebase and Flutter app',
+    problem: 'You can’t tell whether a field needs water without going to look.',
+    approach: 'A Node-MCU board reads temperature, humidity and soil moisture and sends them to Firebase, and a Flutter app shows them live.',
+    outcome: 'The app sends alerts from the readings and switches the water pump on and off remotely.',
     highlights: [
-      "Created custom dataset using Flutter app with Accelerometer, Gyroscope, and Magnetometer",
-      "Achieved 99.25% accuracy with Random Forest classifier",
-      "Deployed model on Django server and integrated with Flutter app",
-      "Predicts falls and daily activities like walking, sitting, standing, running",
+      'Built the system with Node-MCU, Flutter and Firebase.',
+      'Collected live readings from DHT11 and soil moisture sensors.',
+      'Sent alerts based on the sensor readings.',
+      'Controlled the water pump from the Flutter app.',
     ],
-    techStack: ["Flutter", "Python", "Django", "Machine Learning", "TensorFlow"],
-    image: "/projects/fall-detection.png",
-  },
-  {
-    title: "IoT Smart Farming",
-    description: "Complete IoT system for smart agriculture monitoring",
-    highlights: [
-      "Implemented IoT system with Node-MCU, Flutter, and Firebase",
-      "Real-time data collection from DHT11 and Soil moisture sensors",
-      "Generated alerts based on sensor readings",
-      "Remote motor-pump control via Flutter app",
-    ],
-    techStack: ["Flutter", "Firebase", "Node-MCU", "IoT", "Embedded Systems"],
-    image: "/projects/smart-farming.png",
-  },
-  {
-    title: "Chat Application",
-    description: "Real-time chat application with group messaging",
-    highlights: [
-      "Google authentication and Cloud Firestore integration",
-      "Text-based messages with emojis and multiline support",
-      "Group creation and messaging with Firebase backup",
-      "State management using Provider package",
-    ],
-    techStack: ["Flutter", "Firebase", "Cloud Firestore", "Provider"],
-    image: "/projects/chat-app.png",
+    techStack: ['Flutter', 'Firebase', 'Node-MCU', 'DHT11', 'Arduino'],
+    github: 'https://github.com/vishalsingh17-web2/IoT-Project',
   },
 ];
 
-export interface Education {
-  degree: string;
-  institution: string;
-  logo?: string;
-  duration: string;
-  description: string;
-  achievements?: string[];
-}
-
-export const education: Education[] = [
+export const education = [
   {
     degree: 'B.Tech in Electronics and Communication Engineering',
     institution: 'Vellore Institute of Technology (VIT), Vellore',
-    duration: '2019 - 2023', // update if different
-    description:
-      'Undergraduate program in Electronics and Communication Engineering.',
-    achievements: ['GPA: 9.09 / 10.0'],
+    duration: '2019 – 2023',
+    gpa: '9.09 / 10',
   },
 ]
-
-export const navItems = [
-  { label: "Home", href: "#home" },
-  { label: "About", href: "#about" },
-  { label: "Experience", href: "#experience" },
-  { label: "Projects", href: "#projects" },
-  { label: "Contact", href: "#contact" },
-];

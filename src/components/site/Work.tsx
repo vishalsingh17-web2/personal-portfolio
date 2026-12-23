@@ -1,4 +1,4 @@
-import { easeIn, easeOut, motion, useTransform } from 'framer-motion'
+import { useTransform } from 'framer-motion'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { experiences, type Experience } from '@/data/portfolio-data'
 import { Details } from './Details'
@@ -16,8 +16,9 @@ function JobHeader({ job }: { job: Experience }) {
         <h3><a href={job.companyUrl} target="_blank" rel="noopener noreferrer">{job.company}<ArrowUpRight size={26} aria-hidden="true" /></a></h3>
       </div>
       <div>
-        <p className="job-role">{job.role}, {job.duration.replace('-', 'to').replace('Present', 'now')}</p>
+        <p className="job-role">{job.role}, {job.type.toLowerCase()}<br />{job.duration}</p>
         <p className="job-lead">{work[job.company]?.lead ?? job.description[0]}</p>
+        {job.apps && <p className="job-apps">{job.apps.map(app => <a key={app.label} href={app.href} target="_blank" rel="noopener noreferrer">{app.label}<ArrowUpRight size={16} aria-hidden="true" /></a>)}</p>}
         <Details title={`${job.role} at ${job.company}`} className="site-more" label={<><Plus size={18} aria-hidden="true" />Everything I did at {job.company}</>}>
           <List items={job.description} />
           <Tags items={job.skills} />
@@ -27,27 +28,16 @@ function JobHeader({ job }: { job: Experience }) {
   )
 }
 
-// Slows to a stop where the act starts to hold, and eases away again when it lets go.
-const settle = { ease: [easeOut, (t: number) => t, easeIn] }
-
-// One statement and the scene that acts it out. Both hold still together while the scene plays.
+// One statement under the scene that acts it out. The scene plays as it crosses the screen.
 function Act({ story }: { story: Story }) {
   const still = useStill()
   const [ref, progress] = useProgress<HTMLElement>(['start end', 'end start'])
-  // The act holds the screen from 0.3 to 0.7 of its way across. The scene starts once it holds and ends before it lets go.
-  const frames = useTransform(progress, [0.3, 0.66], [0, 1])
-  const textY = useTransform(progress, [0.05, 0.3, 0.7, 0.95], [90, 0, 0, -60], settle)
-  const textOpacity = useTransform(progress, [0.1, 0.26, 0.76, 0.92], [0, 1, 1, 0])
-  const sceneY = useTransform(progress, [0.04, 0.3, 0.7, 1], ['9%', '0%', '0%', '-9%'], settle)
-  const sceneScale = useTransform(progress, [0.04, 0.3, 0.7, 1], [0.92, 1, 1, 1.04], settle)
+  const frames = useTransform(progress, [0.16, 0.7], [0, 1])
   return (
     <article ref={ref} className="act">
-      <div className="act-stage">
-        <motion.div className="act-text" style={still ? undefined : { y: textY, opacity: textOpacity }}><h4>{story.title}</h4><p>{story.text}</p></motion.div>
-        <motion.div className="act-scene" style={still ? undefined : { y: sceneY, scale: sceneScale }}>
-          <Sequence name={story.scene} count={59} width={1040} height={832} progress={frames} still={still ? 58 : undefined} />
-        </motion.div>
-      </div>
+      <Sequence name={story.scene} count={59} width={1040} height={832} progress={frames} still={still ? 58 : undefined} />
+      <h4>{story.title}</h4>
+      <p>{story.text}</p>
     </article>
   )
 }
@@ -58,15 +48,15 @@ export function Work() {
   return (
     <section id="work" className="site-section" aria-labelledby="work-title">
       <div className="site-wrap">
-        <div className="site-heading"><h2 id="work-title"><Rise>My work so far</Rise></h2><p>Two internships, three years of client apps, and now one very large shop.</p></div>
+        <div className="site-heading"><h2 id="work-title"><Rise>My work so far</Rise></h2><p>An internship, three years of client apps, and now one very large shop.</p></div>
         {recent.map(job => (
           <div key={job.company} className="job" data-company={job.company}>
             <Drift by={30} className="job-head"><header><JobHeader job={job} /></header></Drift>
-            {work[job.company].stories.map(story => <Act key={story.scene} story={story} />)}
+            <div className="acts">{work[job.company].stories.map(story => <Act key={story.scene} story={story} />)}</div>
           </div>
         ))}
         <div className="earlier">
-          {earlier.map((job, index) => <Drift key={job.company} by={index ? 70 : 24}><article><JobHeader job={job} /></article></Drift>)}
+          {earlier.map(job => <Drift key={job.company} by={24}><article><JobHeader job={job} /></article></Drift>)}
         </div>
       </div>
     </section>

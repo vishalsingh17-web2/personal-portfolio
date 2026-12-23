@@ -333,7 +333,6 @@ body {
 .starfield-layer { position: absolute; inset: -5%; animation: starfield-drift 60s linear infinite alternate; }
 .starfield-layer > span { position: absolute; border-radius: 50%; background: #a6b7ce; }
 @keyframes starfield-drift { to { transform: translate3d(1%, .5%, 0); } }
-.phone-loading { position: relative; top: 6.5%; height: 87%; width: min(100%, 325px); margin-inline: auto; border: 1px solid #626974; border-radius: 42px; background: #09090b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; color: #a4a4b1; font-size: 14px; }
 .phone-screen { position: absolute; top: 0; left: 0; overflow: hidden; background: #000; transform-origin: 0 0; visibility: hidden; }
 .phone-camera { position: absolute; top: 24px; left: 50%; width: 15px; height: 15px; margin-left: -7.5px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #1c2a44 0 18%, #07090d 42%); box-shadow: 0 0 0 1px #15171b; pointer-events: none; }
 .phone-flat { height: 100%; max-width: 100%; aspect-ratio: 390 / 840; margin-inline: auto; overflow: hidden; border: 4px solid #15171b; outline: 1px solid #626974; border-radius: 56px; background: #000; }
@@ -441,3 +440,30 @@ body {
   .ios-bridge .dot { display: none; }
   .ios-career-card .ios-disclosure summary svg { transition: none; }
 }
+
+/* The first screen on a real phone: who, what, proof and three ways on. */
+.ios-hero { margin: 8px 0 28px; padding: 22px var(--ios-inset); }
+.ios-hero-top { display: flex; align-items: center; gap: 16px; }
+.ios-hero-top > div { min-width: 0; }
+.ios-hero img, .ios-about img { flex: none; border-radius: 50%; object-fit: cover; }
+.ios-hero h1 { font-size: clamp(1.625rem, 1.2rem + 2cqi, 2rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.15; }
+.ios-hero-title { margin-top: 5px; color: var(--ios-body); font-size: .9375rem; line-height: 1.4; }
+.ios-hero-proof { margin-top: 18px; font-size: var(--ios-body-size); line-height: 1.6; }
+.ios-hero-place { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--ios-secondary); font-size: .875rem; }
+.ios-hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.ios-hero-actions > :first-child { grid-column: 1 / -1; }
+.ios-secondary-action { background: var(--ios-raised); color: var(--ios-text); }
+.ios-about img { margin-bottom: 18px; }
+.ios-about p + p { margin-top: 12px; }
+.ios-app-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 10px; color: var(--ios-secondary); font-size: .875rem; }
+.ios-app-links a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--ios-blue); font-weight: 600; }
+.ios-project h2 { margin-bottom: 6px; }
+.ios-project-meta { color: var(--ios-secondary); font-size: .875rem; line-height: 1.5; }
+.ios-case { margin-top: 18px; font-size: var(--ios-body-size); line-height: 1.6; color: var(--ios-body); }
+.ios-case dt { color: var(--ios-text); font-weight: 600; }
+.ios-case dd + dt { margin-top: 14px; }
+.ios-project-link { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 12px; color: var(--ios-blue); font-weight: 600; font-size: .9375rem; }
+.ios-screen h1:focus { outline: none; }
+/* No status bar on a real phone: its own is already there, so only its height is kept clear. */
+.ios-screen[data-framed="false"] { padding-top: env(safe-area-inset-top, 0px); }
+.ios-screen[data-framed="false"] .ios-content { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }

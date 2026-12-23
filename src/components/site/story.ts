@@ -18,20 +18,17 @@ export const work: Record<string, { lead: string; stories: Story[] }> = {
   'Affinsys AI': {
     lead: 'I led React Native apps from an empty folder to release, for several clients.',
     stories: [
-      { scene: 'forms', title: 'Forms in 60% less time', text: 'I built Project Autogen. The backend describes a form in JSON, and the app builds it from ready-made parts, line by line.' },
+      { scene: 'forms', title: 'Forms in 60% less time', text: 'I worked on Project Autogen. The backend describes a form in JSON, and the app builds it from ready-made parts, line by line.' },
       { scene: 'payment', title: 'Payments that get a second try', text: 'When a payment fails, the app knows what went wrong and can try again, instead of leaving you stuck.' },
       { scene: 'release', title: 'One push, and it ships', text: 'GitHub Actions and Fastlane took over our manual Android release steps. Start it, and the rest follows.' },
       { scene: 'locked', title: 'Apps that are hard to tamper with', text: 'Frida detection and SSL pinning keep the production builds locked.' },
     ],
   },
   TreeVed: { lead: 'Four months of new Flutter screens and fixes, in a codebase somebody else had started.', stories: [] },
-  Cruv: { lead: 'Flutter screens matched to the design, pixel for pixel, with the heavy work moved off the main thread so they stayed smooth.', stories: [] },
 }
 
 export const projectStory: Record<string, { image: string; short: string; text: string; light?: boolean }> = {
-  'Cloud Storage': { image: 'storage', light: true, short: 'my cloud drive', text: 'My own cloud drive. Its first server was a spare Android phone.' },
-  'Personal Finance dashboard': { image: 'finance', short: 'the dashboard', text: 'It reads the emails and statements your bank sends, sorts every transaction and draws the charts.' },
-  'Fall Detection System': { image: 'fall', short: 'fall detection', text: 'It reads a phone’s motion sensors and knows a fall from a walk, with 99.25% accuracy.' },
+  'Personal Server': { image: 'storage', light: true, short: 'my server', text: 'My own cloud, first run on a spare Android phone. It keeps my files and charts my spending.' },
+  'Fall Detection': { image: 'fall', short: 'fall detection', text: 'It reads a phone’s motion sensors and knows a fall from a walk, with 99.25% accuracy.' },
   'IoT Smart Farming': { image: 'farm', light: true, short: 'the farm', text: 'Check the soil and switch on the water pump, from an app.' },
-  'Chat Application': { image: 'chat', short: 'the chat', text: 'Group chat in real time, minus the string. Emojis very much included.' },
 }

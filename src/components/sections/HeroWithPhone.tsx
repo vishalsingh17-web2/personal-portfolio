@@ -68,9 +68,9 @@ export default function HeroWithPhone({ onViewChange }: { onViewChange: (view: V
 
       <main className="site-wrap phone-view-grid">
         <motion.div {...rise(0.2)} className="phone-view-intro">
-          <p className="site-status">Available for work</p>
+          <p className="site-status">{personalInfo.location}</p>
           <h1>{personalInfo.name}<span>.</span></h1>
-          <h2>React Native engineer in {personalInfo.location}</h2>
+          <h2>{personalInfo.title}</h2>
         </motion.div>
 
         <motion.div
@@ -81,12 +81,8 @@ export default function HeroWithPhone({ onViewChange }: { onViewChange: (view: V
         >
           {webgl ? (
             <PhoneErrorBoundary fallback={<FlatPhone projectsRequest={projectsRequest} />}>
-              <Suspense fallback={
-                <div className="phone-loading" role="status">
-                  <img src="/illustrations/overview.svg" alt="" width="52" height="56" />
-                  <span>Opening overview…</span>
-                </div>
-              }>
+              {/* A flat phone with the same content stands in, and works, until the 3D one is ready. */}
+              <Suspense fallback={<FlatPhone projectsRequest={projectsRequest} />}>
                 <DesktopPhone projectsRequest={projectsRequest} />
               </Suspense>
             </PhoneErrorBoundary>
@@ -94,11 +90,7 @@ export default function HeroWithPhone({ onViewChange }: { onViewChange: (view: V
         </motion.div>
 
         <motion.div {...rise(0.35)} className="phone-view-aside">
-          <p>
-            {personalInfo.tagline.split(/(React Native|Best Buy)/g).map((part, index) =>
-              part === 'React Native' || part === 'Best Buy' ? <strong key={index}>{part}</strong> : part
-            )}.
-          </p>
+          <p>{personalInfo.proof}</p>
           <button
             type="button"
             className="site-btn site-btn-main"

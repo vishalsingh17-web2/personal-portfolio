@@ -1,6 +1,7 @@
-import { useRef, type FocusEvent } from 'react'
+import { useRef } from 'react'
 import { motion, useTransform } from 'framer-motion'
-import { Plus } from 'lucide-react'
+import { track } from '@vercel/analytics'
+import { ArrowUpRight, Plus } from 'lucide-react'
 import { projects, type Project } from '@/data/portfolio-data'
 import { Details } from './Details'
 import { List, Tags } from './lists'
@@ -8,48 +9,45 @@ import { Rise } from './motion'
 import { useElementProgress, useStill } from './scroll'
 import { projectStory } from './story'
 
-// Each picture fills the screen, moves slower than the page, and is covered by the next one.
-function Panel({ project, index, last }: { project: Project; index: number; last: boolean }) {
+// A tall picture that moves a little slower than the page. Panels never overlap, so every title and button stays in reach.
+function Panel({ project }: { project: Project }) {
   const still = useStill()
-  const slot = useRef<HTMLDivElement>(null)
-  const enter = useElementProgress(slot, ['start end', 'start start'])
-  const leave = useElementProgress(slot, ['start start', 'end start'])
-  const imageY = useTransform(enter, [0, 1], ['-16%', '0%'])
-  const imageScale = useTransform(enter, [0, 1], [1.18, 1.02])
-  const textY = useTransform(enter, [0.35, 1], [140, 0])
-  const scale = useTransform(leave, [0, 1], [1, 0.92])
-  const shade = useTransform(leave, [0, 1], [0, 0.72])
+  const panel = useRef<HTMLElement>(null)
+  const progress = useElementProgress(panel, ['start end', 'end start'])
+  const imageY = useTransform(progress, [0, 1], ['-7%', '7%'])
   const story = projectStory[project.title]
-  // Keyboard focus can land on a panel that a later one still covers, so go to where this one is on top.
-  const reveal = (event: FocusEvent) => {
-    const stack = slot.current?.parentElement
-    if (!still && stack && event.target.matches('.site-more:focus-visible')) window.scrollTo({ top: stack.getBoundingClientRect().top + window.scrollY + index * slot.current!.offsetHeight, behavior: 'instant' })
-  }
   return (
-    <div ref={slot} className="panel-slot" onFocus={reveal}>
-      <motion.article className="panel" data-light={story.light} style={still || last ? undefined : { scale }}>
-        <motion.img src={`/images/${story.image}.webp`} alt="" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y: imageY, scale: imageScale }} />
-        <motion.div className="site-wrap panel-text" style={still ? undefined : { y: textY }}>
-          <h3>{project.title}</h3>
-          <p>{story.text}</p>
+    <article ref={panel} className="panel" data-light={story.light}>
+      <motion.img src={`/images/${story.image}.webp`} alt="" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y: imageY, scale: 1.16 }} />
+      <div className="panel-text">
+        {project.year && <p className="panel-year">{project.year}</p>}
+        <h3>{project.title}</h3>
+        <p>{story.text}</p>
+        <div className="panel-links">
           <Details title={project.title} className="site-more" label={<><Plus size={18} aria-hidden="true" />How {story.short} works</>}>
             <p className="details-lead">{project.description}.</p>
-            {project.funfacts?.map(fact => <p key={fact} className="details-note">{fact.replace(/^-\s*/, '')}</p>)}
+            <dl className="case">
+              <dt>My part</dt><dd>{project.part}</dd>
+              <dt>Problem</dt><dd>{project.problem}</dd>
+              <dt>Approach</dt><dd>{project.approach}</dd>
+              <dt>Outcome</dt><dd>{project.outcome}</dd>
+            </dl>
             <List items={project.highlights} />
+            {project.note && <p className="details-note">{project.note}</p>}
             <Tags items={project.techStack} />
           </Details>
-        </motion.div>
-        {!last && <motion.div className="panel-shade" style={{ opacity: still ? 0 : shade }} aria-hidden="true" />}
-      </motion.article>
-    </div>
+          {project.github && <a className="site-more" href={project.github} target="_blank" rel="noopener noreferrer" onClick={() => track('project_link_click', { project: project.title, type: 'github' })}><ArrowUpRight size={18} aria-hidden="true" />View code<span className="sr-only"> for {project.title}</span></a>}
+        </div>
+      </div>
+    </article>
   )
 }
 
 export function Projects() {
   return (
     <section id="projects" className="site-section" aria-labelledby="projects-title">
-      <div className="site-wrap site-heading"><h2 id="projects-title"><Rise>Side projects</Rise></h2><p>Personal projects and experiments, each with the details one click away.</p></div>
-      <div className="panels">{projects.map((project, index) => <Panel key={project.title} project={project} index={index} last={index === projects.length - 1} />)}</div>
+      <div className="site-wrap site-heading"><h2 id="projects-title"><Rise>Side projects</Rise></h2><p>Three things I built outside work, each with the details one click away.</p></div>
+      <div className="panels">{projects.map(project => <Panel key={project.title} project={project} />)}</div>
     </section>
   )
 }

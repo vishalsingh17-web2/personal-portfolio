@@ -1,6 +1,6 @@
 // Emphasis only wraps exact substrings. The source sentences remain untouched.
 const impactPhrases = [
-  '50M+ users', 'reducing load times', 'reduced feature development time',
+  '50M+ users', 'reducing load times', 'reduced development time', '30+ tools',
   'end to end', 'from scratch', 'cross-platform', 'release readiness',
   'secure, multi-user', 'real-time', '99.25% accuracy', '60%',
   'role-based access control', 'automatic transaction sync', 'remote motor-pump control',
