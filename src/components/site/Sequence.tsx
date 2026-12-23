@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useMotionValueEvent, type MotionValue } from 'framer-motion'
+import { decode as decodeFile } from './decode'
 
 const AHEAD = 12 // decoded frames kept in the direction of travel
 const BEHIND = 5
@@ -67,7 +68,7 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       if (!file || frames.has(index) || decoding.has(index)) return
       decoding.add(index)
       try {
-        const frame = await createImageBitmap(file)
+        const frame = await decodeFile(file)
         if (abort.signal.aborted || !near || !wanted(index)) frame.close()
         else { frames.set(index, frame); draw() }
       } catch { /* A damaged frame is skipped; its neighbours stand in. */ }

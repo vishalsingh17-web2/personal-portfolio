@@ -875,6 +875,14 @@ def tidy(path, quality=70):
     bpy.data.images.remove(image)
 
 
+def edge_fade(w, h):
+    """Fades a frame out towards its edges, so a long shadow does not end in a straight line."""
+    x, y = (np.arange(w) + .5) / w, (np.arange(h) + .5) / h
+    across = np.clip(np.minimum(x, 1 - x) / .05, 0, 1)
+    up = np.clip(np.minimum(y / .12, (1 - y) / .07), 0, 1)  # rows run from the bottom up
+    return np.outer(up, across).astype(np.float32)
+
+
 def steady(folder, reach=8):
     """Surfaces that do not move get the same pixels in every frame. Render noise differs from frame to frame,
     which shows as shimmer once the frames play; each pixel is averaged over its neighbours in time for as long
@@ -911,6 +919,8 @@ def steady(folder, reach=8):
                 count += keep
         total /= count[..., None]
         total[..., :3] /= np.maximum(total[..., 3:], 1e-4)
+        if os.path.basename(folder) != 'turn':
+            total[..., 3] *= edge_fade(w, h)
         image = bpy.data.images.load(path)
         image.pixels.foreach_set(np.clip(total, 0, 1).ravel())
         image.save(filepath=path, quality=QUALITY)

@@ -52,8 +52,7 @@ html[data-view="site"] body { position: static; width: auto; height: auto; overf
 .act-stage { position: sticky; top: 0; height: 100vh; min-height: 560px; display: grid; grid-template-columns: 5fr 8fr; gap: 24px; align-items: center; padding-top: var(--nav); }
 .act-text { position: relative; z-index: 1; }
 .act-scene { margin-right: -64px; }
-/* The soft edge hides where a scene's shadow meets the end of its frame. */
-.act-scene canvas { mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 7%, #000 88%, transparent); mask-composite: intersect; display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - var(--nav) - 20px); margin-inline: auto; }
+.act-scene canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100vh - var(--nav) - 20px); margin-inline: auto; }
 .job[data-company="Affinsys AI"] .act-stage { grid-template-columns: 8fr 5fr; }
 .job[data-company="Affinsys AI"] .act-text { order: 1; }
 .job[data-company="Affinsys AI"] .act-scene { margin: 0 0 0 -64px; }
