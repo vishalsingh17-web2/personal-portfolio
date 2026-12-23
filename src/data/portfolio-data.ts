@@ -39,7 +39,7 @@ export const personalInfo = {
   proof: 'I work on the Best Buy app, which serves more than 50 million users. Before that, I spent three years on React Native apps at Affinsys AI.',
   email: 'work.vishal.dev@gmail.com',
   location: 'Bengaluru, India',
-  replies: 'Bengaluru (IST), usually replies within 24 hours',
+  replies: 'Bengaluru (IST)',
   bio: [
     'I work on the Best Buy app, which serves more than 50 million users. I’ve added Live Activities, native calendar events and faster loading.',
     'Before that, at Affinsys AI, I worked on Project Autogen, a form builder that cut development time by 60%.',
