@@ -24,8 +24,8 @@ only = (option('--only') or '').split(',') if option('--only') else None
 draft = option('--draft')
 steps = int(option('--steps') or 0)
 missing = '--missing' in argv
-STILL, QUALITY = 0.05, 87  # how much noise still counts as not moving; WebP quality
-OUT = draft or os.path.join(ROOT, 'public/images')
+STILL, QUALITY = 0.05, int(option('--quality') or 87)  # how much noise still counts as not moving; WebP quality
+OUT = draft or option('--out') or os.path.join(ROOT, 'public/images')
 os.makedirs(OUT, exist_ok=True)
 rad = math.radians
 DW, DH, DR = 2.8665, 6.174, 0.441  # the display, as in build_device.py
@@ -860,7 +860,7 @@ def steady(folder, reach=8):
     """Surfaces that do not move get the same pixels in every frame. Render noise differs from frame to frame,
     which shows as shimmer once the frames play; each pixel is averaged over its neighbours in time for as long
     as the area around it stays put."""
-    paths = sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.endswith('.webp'))
+    paths = [os.path.join(folder, f) for f in sorted(os.listdir(folder), key=lambda f: (len(f), f)) if f.endswith('.webp')]  # 99 before 100
     raw = []
     for path in paths:
         image = bpy.data.images.load(path)
@@ -904,7 +904,7 @@ def steady(folder, reach=8):
 
 def render(path, transparent, samples):
     settings = scene.render.image_settings
-    settings.file_format, settings.quality = 'WEBP', 80 if transparent else 84
+    settings.file_format, settings.quality = 'WEBP', max(QUALITY, 80) if option('--quality') else 80 if transparent else 84
     settings.color_mode = 'RGBA' if transparent else 'RGB'
     scene.render.film_transparent = transparent
     scene.cycles.samples = 40 if draft else samples
@@ -912,7 +912,7 @@ def render(path, transparent, samples):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     if transparent:
-        tidy(path)
+        tidy(path, 100 if option('--quality') else 70)
 
 
 def still(build):

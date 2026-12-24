@@ -61,6 +61,15 @@ pnpm preview
 
 `blender/build_scenes.py` renders the desktop page's pictures into `public/images/` from that file: one still for each project plus chess, and frame sequences (`turn` for the opening, and one for each statement in `story.ts`) that `src/components/site/Sequence.tsx` plays as the page scrolls. Run it the same way; add `-- --only turn,calendar` to render some of them, or `-- --draft /some/folder` for quick half-size drafts.
 
+Scenes with a `dense` count in `story.ts` play 117 AVIF frames instead of the 59 WebP ones, which stay as the fallback. To make them, render the scene to another folder and convert it (needs ffmpeg with SVT-AV1).:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_scenes.py -- --only calendar --out /some/folder --steps 117 --quality 100
+scripts/frames-to-avif.sh /some/folder/calendar public/images/calendar
+```
+
+Browsers keep scene frames for a year (`vercel.json`), so raise `VERSION` in `Sequence.tsx` whenever a scene is rendered again.
+
 ## Customisation
 
 All content lives in `src/data/portfolio-data.ts` — update `personalInfo`, `experiences`, `projects`, `skillGroups`, and `education` there. The desktop page's short summaries and the picture for each role and project are in `src/components/site/story.ts`, matched by company name and project title; its other copy is in `src/components/site/PortfolioSite.tsx`.

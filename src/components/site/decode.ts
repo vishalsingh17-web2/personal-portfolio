@@ -36,3 +36,11 @@ export function decode(file: Blob): Promise<ImageBitmap> {
     worker.postMessage({ id, file })
   })
 }
+
+// Tried once, on a tiny black square. Some browsers show AVIF pictures but cannot decode them here.
+let avif: Promise<boolean> | undefined
+const SAMPLE = 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAeAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAmbWRhdAoLAgAABVV//Gr5gEAyDxAA8AI//hhDAAAIAYtKDw=='
+export function canReadAvif() {
+  return avif ??= decode(new Blob([Uint8Array.from(atob(SAMPLE), letter => letter.charCodeAt(0))], { type: 'image/avif' }))
+    .then(bitmap => { bitmap.close(); return true }, () => false)
+}

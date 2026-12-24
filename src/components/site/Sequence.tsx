@@ -1,16 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { useMotionValueEvent, type MotionValue } from 'framer-motion'
-import { decode as decodeFile } from './decode'
+import { canReadAvif, decode as decodeFile } from './decode'
 
 const AHEAD = 12 // decoded frames kept in the direction of travel
 const BEHIND = 5
-const url = (name: string, index: number) => `/images/${name}/${String(index).padStart(2, '0')}.webp`
+const VERSION = 1 // Browsers keep frames for a year. Raise this after rendering a scene again.
+const url = (name: string, index: number, type: string) => `/images/${name}/${String(index).padStart(2, '0')}.${type}?v=${VERSION}`
 
 // Plays pre-rendered Blender frames as `progress` runs from 0 to 1. Files are fetched when the canvas
-// comes near, every eighth frame first, and only the frames around the current one stay decoded.
+// comes near, a few spread over the scene first, and only the frames around the current one stay decoded.
 // The in-between frames wait for the first scroll, so they do not weigh on opening the page.
-export function Sequence({ name, count, width, height, progress, still, className }: {
-  name: string; count: number; width: number; height: number; progress: MotionValue<number>; still?: number; className?: string
+// `dense` is the number of AVIF frames, for scenes that have them. Browsers that cannot read AVIF get the `count` WebP ones.
+export function Sequence({ name, count, dense, width, height, progress, still, className }: {
+  name: string; count: number; dense?: number; width: number; height: number; progress: MotionValue<number>; still?: number; className?: string
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const show = useRef<(value: number) => void>(() => {})
@@ -29,17 +31,23 @@ export function Sequence({ name, count, width, height, progress, still, classNam
     let drawn = -1
     let near = false
     let forward = true
+    let total = count
+    let type = 'webp'
+    let stride = 1 // every second frame is enough when the scene passes quickly
     const wanted = (index: number) => {
+      if (index % stride) return false
       const ahead = forward ? index - current : current - index
       return ahead <= AHEAD && ahead >= -BEHIND
     }
 
     // Between two frames both are mixed, so slow playback has no visible steps.
     const draw = () => {
-      const low = Math.floor(position)
+      let low = Math.floor(position)
+      if (stride > 1 && !frames.has(low)) low -= low % stride
+      const high = frames.has(low + 1) ? low + 1 : low + stride
       const a = frames.get(low)
-      const b = frames.get(low + 1)
-      const share = position - low
+      const b = frames.get(high)
+      const share = (position - low) / (high - low)
       if (a && (b || share < 0.01)) {
         if (drawn === position) return
         drawn = position
@@ -85,7 +93,9 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       for (let step = 0; step <= AHEAD; step++) for (const index of [current + step, current - step]) if (wanted(index)) void decode(index)
     }
     show.current = value => {
-      position = still ?? Math.min(1, Math.max(0, value)) * (count - 1)
+      const before = position
+      position = still === undefined ? Math.min(1, Math.max(0, value)) * (total - 1) : Math.round(still * (total - 1) / (count - 1))
+      stride = type === 'avif' && Math.abs(position - before) > 1.2 ? 2 : 1
       const next = Math.round(position)
       if (next === current) return draw()
       forward = next > current
@@ -93,18 +103,25 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       update()
     }
     const load = async () => {
-      const order = still !== undefined ? [still] : [current, ...[8, 4, 2, 1].flatMap(step => Array.from({ length: count }, (_, i) => i).filter(i => i % step === 0))]
+      if (dense && type === 'webp' && await canReadAvif()) {
+        total = dense
+        type = 'avif'
+        show.current(progress.get())
+      }
+      if (abort.signal.aborted) return
+      const first = type === 'avif' ? 4 : 2
+      const order = still !== undefined ? [current] : [current, ...[16, 8, 4, 2, 1].flatMap(step => Array.from({ length: total }, (_, i) => i).filter(i => i % step === 0))]
       const queue = [...new Set(order)].filter(index => !files[index])
       let scrolled = window.scrollY > 0
       const next = async (): Promise<void> => {
-        if (!scrolled && queue[0] % 2) {
+        if (!scrolled && queue[0] % first) {
           await new Promise(resolve => window.addEventListener('scroll', resolve, { once: true, signal: abort.signal }))
           scrolled = true
         }
         const index = queue.shift()
         if (index === undefined) return
         try {
-          const response = await fetch(url(name, index), { signal: abort.signal })
+          const response = await fetch(url(name, index, type), { signal: abort.signal })
           if (response.ok) { files[index] = await response.blob(); if (wanted(index) || !frames.size) update() }
         } catch { if (abort.signal.aborted) return }
         return next()
@@ -125,7 +142,7 @@ export function Sequence({ name, count, width, height, progress, still, classNam
       show.current = () => {}
       frames.forEach(frame => frame.close())
     }
-  }, [name, count, width, height, progress, still])
+  }, [name, count, dense, width, height, progress, still])
 
   return <canvas ref={canvas} className={className} width={width} height={height} aria-hidden="true" />
 }
