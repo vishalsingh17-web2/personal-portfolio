@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useMotionValueEvent, type MotionValue } from 'framer-motion'
 import { canReadAvif, decode as decodeFile } from './decode'
+import { join, pump, type Scene } from './loader'
 
 const AHEAD = 12 // decoded frames kept in the direction of travel
 const BEHIND = 5
@@ -8,7 +9,7 @@ const VERSION = 1 // Browsers keep frames for a year. Raise this after rendering
 const url = (name: string, index: number, type: string) => `/images/${name}/${String(index).padStart(2, '0')}.${type}?v=${VERSION}`
 
 // Plays pre-rendered Blender frames as `progress` runs from 0 to 1. Files are fetched when the canvas
-// comes near, a few spread over the scene first, and only the frames around the current one stay decoded.
+// comes near (see loader.ts), and only the frames around the current one stay decoded.
 // The in-between frames wait for the first scroll, so they do not weigh on opening the page.
 // `dense` is the number of AVIF frames, for scenes that have them. Browsers that cannot read AVIF get the `count` WebP ones.
 export function Sequence({ name, count, dense, width, height, progress, still, className }: {
@@ -25,6 +26,7 @@ export function Sequence({ name, count, dense, width, height, progress, still, c
     const files: (Blob | undefined)[] = []
     const frames = new Map<number, ImageBitmap>()
     const decoding = new Set<number>()
+    const asked = new Set<number>()
     const abort = new AbortController()
     let current = -1
     let position = 0
@@ -102,6 +104,14 @@ export function Sequence({ name, count, dense, width, height, progress, still, c
       current = next
       update()
     }
+    const get = async (index: number) => {
+      try {
+        const response = await fetch(url(name, index, type), { signal: abort.signal })
+        if (response.ok) { files[index] = await response.blob(); if (wanted(index) || !frames.size) update() }
+      } catch { /* Asked for again the next time the scene comes near. */ }
+      asked.delete(index)
+    }
+    const scene: Scene = { near: false, queue: [], get: index => { asked.add(index); return get(index) } }
     const load = async () => {
       if (dense && type === 'webp' && await canReadAvif()) {
         total = dense
@@ -110,35 +120,24 @@ export function Sequence({ name, count, dense, width, height, progress, still, c
       }
       if (abort.signal.aborted) return
       const first = type === 'avif' ? 4 : 2
-      const order = still !== undefined ? [current] : [current, ...[16, 8, 4, 2, 1].flatMap(step => Array.from({ length: total }, (_, i) => i).filter(i => i % step === 0))]
-      const queue = [...new Set(order)].filter(index => !files[index])
-      let scrolled = window.scrollY > 0
-      const next = async (): Promise<void> => {
-        if (!scrolled && queue[0] % first) {
-          await new Promise(resolve => window.addEventListener('scroll', resolve, { once: true, signal: abort.signal }))
-          scrolled = true
-        }
-        const index = queue.shift()
-        if (index === undefined) return
-        try {
-          const response = await fetch(url(name, index, type), { signal: abort.signal })
-          if (response.ok) { files[index] = await response.blob(); if (wanted(index) || !frames.size) update() }
-        } catch { if (abort.signal.aborted) return }
-        return next()
-      }
-      await Promise.all(Array.from({ length: 6 }, next))
+      const steps = still !== undefined ? [] : [16, 8, 4, 2, 1]
+      const order = steps.flatMap((step, rank) => Array.from({ length: total }, (_, index) => ({ index, rank, later: index % first > 0 })).filter(({ index }) => index % step === 0 && (!rank || index % steps[rank - 1])))
+      scene.queue = [{ index: current, rank: -1, later: false }, ...order.filter(({ index }) => index !== current)].filter(({ index }) => !files[index] && !asked.has(index))
+      pump()
     }
     show.current(progress.get())
     const observer = new IntersectionObserver(([entry]) => {
       const was = near
-      near = entry.isIntersecting
+      near = scene.near = entry.isIntersecting
       if (near && !was) { drawn = -1; void load() }
       update()
     }, { rootMargin: '120% 0px' })
+    const leave = join(scene)
     observer.observe(element)
     return () => {
       abort.abort()
       observer.disconnect()
+      leave()
       show.current = () => {}
       frames.forEach(frame => frame.close())
     }

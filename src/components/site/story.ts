@@ -1,14 +1,14 @@
 // The desktop page's own words. Every claim here comes from portfolio-data.ts, which holds the full
 // lists shown in the dialogs; keys match the company or project names there.
 // Each story names the Blender sequence in blender/build_scenes.py that acts it out.
-export interface Story { title: string; text: string; scene: string; dense?: number } // dense: how many AVIF frames the scene has
+export interface Story { title: string; text: string; scene: string }
 
 export const work: Record<string, { lead: string; stories: Story[] }> = {
   'Best Buy': {
     lead: 'I build features for the Best Buy app, which serves more than 50 million users.',
     stories: [
       { scene: 'live', title: 'Deals that update as they happen', text: 'I built Live Activities and Dynamic Island support for Drops and Deals, so shoppers can follow one without opening the app.' },
-      { scene: 'calendar', dense: 117, title: 'Events in your own calendar', text: 'Save an event in the app and it goes into your phone’s calendar, with a reminder. I wrote the native side for iOS and Android.' },
+      { scene: 'calendar', title: 'Events in your own calendar', text: 'Save an event in the app and it goes into your phone’s calendar, with a reminder. I wrote the native side for iOS and Android.' },
       { scene: 'faster', title: 'Faster, and lighter on the phone', text: 'I cut load times and unnecessary re-renders, and worked on memory, CPU and battery use.' },
       { scene: 'query', title: 'Only the data a screen needs', text: 'I write and tune GraphQL queries so the app stops fetching things it will not show.' },
       { scene: 'flagged', title: 'Raising problems early', text: 'When I spot a problem I flag it, explain it, and work through it with product, QA or backend.' },

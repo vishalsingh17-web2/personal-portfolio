@@ -35,7 +35,7 @@ function Act({ story }: { story: Story }) {
   const frames = useTransform(progress, [0.16, 0.7], [0, 1])
   return (
     <article ref={ref} className="act">
-      <Sequence name={story.scene} count={59} dense={story.dense} width={1040} height={832} progress={frames} still={still ? 58 : undefined} />
+      <Sequence name={story.scene} count={59} dense={117} width={1040} height={832} progress={frames} still={still ? 58 : undefined} />
       <h4>{story.title}</h4>
       <p>{story.text}</p>
     </article>

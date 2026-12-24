@@ -18,7 +18,10 @@ function Panel({ project }: { project: Project }) {
   const story = projectStory[project.title]
   return (
     <article ref={panel} className="panel" data-light={story.light}>
-      <motion.img src={`/images/${story.image}.webp`} alt="" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y: imageY, scale: 1.16 }} />
+      <picture>
+        <source srcSet={`/images/${story.image}.avif`} type="image/avif" />
+        <motion.img src={`/images/${story.image}.webp`} alt="" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y: imageY, scale: 1.16 }} />
+      </picture>
       <div className="panel-text">
         {project.year && <p className="panel-year">{project.year}</p>}
         <h3>{project.title}</h3>

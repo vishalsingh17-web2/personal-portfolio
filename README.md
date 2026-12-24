@@ -61,7 +61,7 @@ pnpm preview
 
 `blender/build_scenes.py` renders the desktop page's pictures into `public/images/` from that file: one still for each project plus chess, and frame sequences (`turn` for the opening, and one for each statement in `story.ts`) that `src/components/site/Sequence.tsx` plays as the page scrolls. Run it the same way; add `-- --only turn,calendar` to render some of them, or `-- --draft /some/folder` for quick half-size drafts.
 
-Scenes with a `dense` count in `story.ts` play 117 AVIF frames instead of the 59 WebP ones, which stay as the fallback. To make them, render the scene to another folder and convert it (needs ffmpeg with SVT-AV1).:
+Browsers that can read AVIF get twice as many frames (117 for each statement, 189 for the opening) and AVIF versions of the stills; the WebP ones stay as the fallback. To make them, render to another folder and convert it (needs ffmpeg with SVT-AV1). The opening is see-through, so render `turn` with `--steps 189` and add `clear` to the second command:
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_scenes.py -- --only calendar --out /some/folder --steps 117 --quality 100

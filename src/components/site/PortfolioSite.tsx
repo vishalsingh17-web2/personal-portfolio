@@ -47,7 +47,10 @@ function ChessBand() {
   const scale = useTransform(progress, [0, 1], [1.24, 1.12])
   return (
     <div ref={ref} className="chess-band">
-      <motion.img src="/images/chess.webp" alt="A white rook facing a black king behind its pawns" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y, scale }} />
+      <picture>
+        <source srcSet="/images/chess.avif" type="image/avif" />
+        <motion.img src="/images/chess.webp" alt="A white rook facing a black king behind its pawns" width="2000" height="1250" loading="lazy" decoding="async" style={still ? undefined : { y, scale }} />
+      </picture>
     </div>
   )
 }

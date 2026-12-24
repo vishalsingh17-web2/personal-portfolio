@@ -71,7 +71,7 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: (screen?:
         <motion.div className="opening-phone" style={still ? { x: '25vw' } : { x: phoneX, y: phoneY, scale: phoneScale }}>
           <motion.div style={{ x: leanX, y: leanY }}>
             <motion.div className="opening-turn" initial={{ opacity: 0, y: 90 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.3, delay: 0.1, ease }}>
-              <Sequence name="turn" count={95} width={1100} height={1400} progress={turn} still={still ? 94 : undefined} />
+              <Sequence name="turn" count={95} dense={189} width={1100} height={1400} progress={turn} still={still ? 94 : undefined} />
               <motion.div className="opening-rows" style={{ visibility: still ? 'visible' : rowsVisible }}>
                 {rows.map(({ screen, label, top }) => <button key={screen} type="button" style={{ top: `${top}%` }} aria-label={`Open ${label} on the phone`} onClick={() => onOpenPhone(screen)} onPointerEnter={onPhoneIntent} onFocus={onPhoneIntent} />)}
               </motion.div>
