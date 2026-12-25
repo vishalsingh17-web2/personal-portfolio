@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [
     react(),
-    visualizer({
+    !isSsrBuild && visualizer({
       filename: 'dist/stats.html',
       gzipSize: true,
       brotliSize: true,
@@ -14,8 +14,10 @@ export default defineConfig({
     }),
   ],
   build: {
-    manifest: true,
-    rollupOptions: {
+    manifest: !isSsrBuild,
+    copyPublicDir: !isSsrBuild,
+    // The build that only writes the pages' HTML needs no chunks.
+    rollupOptions: isSsrBuild ? {} : {
       output: {
         manualChunks(id) {
           if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id) || id.includes('commonjsHelpers')) {
@@ -44,4 +46,4 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-})
+}))

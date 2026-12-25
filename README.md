@@ -2,7 +2,7 @@
 
 A developer portfolio with two views on large screens. **Desktop** is a full page with experience, projects, about and contact. **Mobile** is an interactive 3D phone with the portfolio navigable inside it, and has its own address: `/?view=mobile`. Below 1024px the phone UI fills the screen directly.
 
-Each phone screen has its own address: `/experience`, `/projects`, `/resume`, `/about`, `/education` and `/contact`. `vercel.json` serves the page at each of them, and the desktop page opens the matching section. Add a new screen in both `vercel.json` and `src/lib/route.ts`.
+Each phone screen has its own address: `/experience`, `/projects`, `/resume`, `/about`, `/education` and `/contact`. The build writes a page for each one (`scripts/prerender.mjs`), with its own text, title and description, and the desktop page opens the matching section. Add a new screen in `src/lib/route.ts`, and in `public/sitemap.xml` if search engines should list it.
 
 ## Tech Stack
 
@@ -25,7 +25,7 @@ Each phone screen has its own address: `/experience`, `/projects`, `/resume`, `/
 - iOS Settings-style grouped navigation, large titles, edge-swipe back, and reduced-motion-aware transitions
 - Sections: About, Experience, Projects, Education, Resume, Contact
 - View projects action in the Mobile view that opens the phone’s Projects screen
-- The first screen’s words are in `index.html`, so they show before any code loads
+- The first screen is in the built HTML, so it shows before any code loads, and the phone screens can be read without JavaScript
 - iOS status bar with live clock on the showcase phone; real phones keep their own
 - Direct social links, email actions, and clipboard copy feedback
 - Fully responsive — mobile shows the phone UI fullscreen without downloading Three.js; desktop loads the 3D scene separately

@@ -61,44 +61,33 @@
     </script>
     <title>Vishal Singh - React Native & Mobile Engineer</title>
     <style>
-      /* The first screen's words, shown until the page itself is ready. Sizes match Opening.tsx and the phone's first screen. */
-      #boot { position: fixed; inset: 0; z-index: 1; margin: 0; background: #09090b; color: #c2c2cc; font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; }
-      #boot > div { max-width: 604px; margin: 0 auto; padding: 42px 39px; }
-      #boot p { margin: 18px 0 0; }
-      #boot .who { display: flex; align-items: center; gap: 16px; }
-      #boot .who p { margin-top: 5px; line-height: 1.4; }
-      #boot img { width: 72px; height: 72px; border-radius: 50%; }
-      #boot h1 { margin: 0; color: #f4f4f7; font-size: 30px; font-weight: 650; line-height: 1.15; letter-spacing: -.035em; }
+      /* The first screen, shown until the page itself is ready. Phones get the real screen, written in by scripts/prerender.mjs. Wide sizes match Opening.tsx. */
       #boot .wide { display: none; }
-      #boot a { color: inherit; }
       @media (min-width: 1024px) {
-        #boot { background: #164334; color: #d3dccf; font: 20px/1.55 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; }
-        #boot > div { display: grid; align-content: center; box-sizing: border-box; width: min(100% - 160px, 1280px); max-width: none; height: 100%; padding: 40px 0 82px; }
-        #boot .status { margin: 0 0 18px; font-size: 14px; line-height: 20px; padding-left: 18px; }
-        #boot h1 { color: #f6f0e0; font-size: clamp(76px, 10vw, 176px); font-weight: 600; font-stretch: 114%; line-height: .98; letter-spacing: -.045em; }
-        #boot p { max-width: 27em; margin: 26px 0 0; }
-        #boot .wide { display: revert; }
         #boot .small { display: none; }
+        #boot .wide { position: fixed; inset: 0; z-index: 1; display: block; background: #164334; color: #d3dccf; font: 20px/1.55 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; }
+        #boot .wide > div { display: grid; align-content: center; box-sizing: border-box; width: min(100% - 160px, 1280px); margin: 0 auto; height: 100%; padding: 40px 0 82px; }
+        #boot .wide .status { margin: 0 0 18px; font-size: 14px; line-height: 20px; padding-left: 18px; }
+        #boot .wide .hello { margin: 0; color: #f6f0e0; font-size: clamp(76px, 10vw, 176px); font-weight: 600; font-stretch: 114%; line-height: .98; letter-spacing: -.045em; }
+        #boot .wide p { max-width: 27em; margin: 26px 0 0; }
       }
       @media (min-width: 1024px) and (max-width: 1279px) {
-        #boot > div { width: calc(100% - 96px); }
-        #boot p:not(.status) { max-width: 22em; font-size: 18px; }
+        #boot .wide > div { width: calc(100% - 96px); }
+        #boot .wide p:not(.status, .hello) { max-width: 22em; font-size: 18px; }
       }
     </style>
+    <!-- Without JavaScript, every width gets the phone's screens. Their links work as they are. -->
+    <noscript><style>#boot .small { display: block !important; } #boot .wide { display: none !important; }</style></noscript>
   </head>
   <body>
     <div id="boot">
-      <div>
-        <p class="wide status">React Native &amp; Mobile Engineer</p>
-        <div class="who">
-          <img class="small" src="/images/vishal.jpg" alt="" width="72" height="72" />
-          <div>
-            <h1><span class="wide">Hi, I’m<br />Vishal.</span><span class="small">Vishal Singh</span></h1>
-            <p class="small">React Native &amp; Mobile Engineer</p>
-          </div>
+      <div class="small"></div>
+      <div class="wide">
+        <div>
+          <p class="status">Vishal Singh, React Native &amp; Mobile Engineer</p>
+          <p class="hello">Hi, I’m<br />Vishal.</p>
+          <p>I work on the Best Buy app, which serves more than 50 million users. Before that, I spent three years on React Native apps at Affinsys AI. I live in Bengaluru, and away from the keyboard it’s chess, music and travel.</p>
         </div>
-        <p>I work on the Best Buy app, which serves more than 50 million users. Before that, I spent three years on React Native apps at Affinsys AI.<span class="wide"> I live in Bengaluru, and away from the keyboard it’s chess, music and travel.</span></p>
-        <noscript><p>This page needs JavaScript. My <a href="/resume.pdf">resume</a> has everything, or write to <a href="mailto:work.vishal.dev@gmail.com">work.vishal.dev@gmail.com</a>.</p></noscript>
       </div>
     </div>
     <div id="root"></div>

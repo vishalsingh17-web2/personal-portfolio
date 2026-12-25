@@ -7,7 +7,7 @@ const PhoneApp = lazy(() => import('./components/phone/PhoneApp'))
 const PortfolioSite = lazy(() => import('./components/site/PortfolioSite'))
 const HeroWithPhone = lazy(() => import('./components/sections/HeroWithPhone'))
 
-// index.html shows the first screen's words while the code loads. They leave once the real page is in place.
+// The built page shows the first screen while the code loads. They leave once the real page is in place.
 function RemoveBootScreen() {
   useLayoutEffect(() => document.getElementById('boot')?.remove(), [])
   return null

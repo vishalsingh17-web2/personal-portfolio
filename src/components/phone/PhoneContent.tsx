@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useRef, forwardRef, useImperativeHandle, type ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useRef, forwardRef, useImperativeHandle, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import {
@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { personalInfo, experiences, projects, skillGroups, education } from '@/data/portfolio-data'
 import { XIcon } from '@/components/icons'
-import { pathOf, readScreen, siteTitle, type Screen } from '@/lib/route'
+import { pathOf, readScreen, siteTitle, titleOf, type Screen } from '@/lib/route'
 import { haptic } from '@/lib/utils'
 import { EmphasizedText } from './EmphasizedText'
 import { ExperienceCard } from './ExperienceCard'
@@ -40,6 +40,16 @@ function StatusBar() {
   )
 }
 
+// A real link, so it can be followed without JavaScript, by search engines, or into a new tab. A plain press changes the screen in place.
+function ScreenLink({ to, onOpen, ...props }: { to: Screen; onOpen: () => void } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  const search = typeof window === 'undefined' ? '' : window.location.search
+  return <a {...props} href={pathOf(to) + search} draggable={false} onClick={event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    onOpen()
+  }} />
+}
+
 const pageIllustrations: Record<string, string> = {
   'About Me': 'about',
   Experience: 'experience',
@@ -64,7 +74,7 @@ function ScreenLayout({ title, subtitle, onBack, heading = true, children }: {
     <section ref={screen} className="ios-screen" aria-label={title} data-page={title} data-framed={framed}>
       {framed && <StatusBar />}
       <nav className="ios-navigation" aria-label="Screen navigation" data-scrolled={scrolled && !!onBack}>
-        {onBack && <button className="ios-back" onClick={onBack} aria-label={`Go back from ${title}`}><ChevronLeft size={25} strokeWidth={2.5} />Back</button>}
+        {onBack && <ScreenLink to="home" className="ios-back" onOpen={onBack} aria-label={`Go back from ${title}`}><ChevronLeft size={25} strokeWidth={2.5} />Back</ScreenLink>}
         {onBack && <span className="ios-navigation-title" aria-hidden="true">{scrolled ? title : ''}</span>}
       </nav>
       <div className="ios-scroll" onScroll={event => setScrolled(event.currentTarget.scrollTop > 56)}>
@@ -112,19 +122,19 @@ function HomeScreen({ navigate }: { navigate: (screen: Screen) => void }) {
         <p className="ios-hero-proof">{personalInfo.proof}</p>
         <p className="ios-hero-place"><MapPin size={14} aria-hidden="true" />{personalInfo.location}</p>
         <div className="ios-hero-actions">
-          <button className="ios-primary-action" onClick={() => navigate('experience')}><Briefcase size={18} aria-hidden="true" />See experience</button>
+          <ScreenLink to="experience" className="ios-primary-action" onOpen={() => navigate('experience')}><Briefcase size={18} aria-hidden="true" />See experience</ScreenLink>
           <a className="ios-secondary-action" href={personalInfo.resume} target="_blank" rel="noopener noreferrer" onClick={() => track('resume_view')}><FileText size={18} aria-hidden="true" />View resume</a>
-          <button className="ios-secondary-action" onClick={() => navigate('contact')}><Mail size={18} aria-hidden="true" />Contact</button>
+          <ScreenLink to="contact" className="ios-secondary-action" onOpen={() => navigate('contact')}><Mail size={18} aria-hidden="true" />Contact</ScreenLink>
         </div>
       </section>}
       {['Work', 'More about me'].map((label, groupIndex) => (
         <Group title={label} key={label}>
           {menuItems.slice(groupIndex * 3, groupIndex * 3 + 3).map(item => (
-            <button key={item.screen} data-screen={item.screen} className="ios-menu-row" data-featured={item.screen === 'experience' || item.screen === 'projects'} onClick={() => navigate(item.screen)} aria-label={item.label}>
+            <ScreenLink key={item.screen} to={item.screen} data-screen={item.screen} className="ios-menu-row" data-featured={item.screen === 'experience' || item.screen === 'projects'} onOpen={() => navigate(item.screen)} aria-label={item.label}>
               <span className="ios-menu-icon"><item.icon size={19} strokeWidth={1.8} /></span>
               <span className="ios-menu-text"><span>{item.label}</span><small>{item.detail}</small></span>
               <ChevronRight size={17} className="ios-chevron" />
-            </button>
+            </ScreenLink>
           ))}
         </Group>
       ))}
@@ -266,14 +276,13 @@ export interface PhoneContentHandle {
   openProjects: () => void
 }
 
-export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean }>(function PhoneContent({ isDesktop = false }, ref) {
-  const [{ screen: currentScreen, from }, setCurrent] = useState<{ screen: Screen; from?: Screen }>(() => ({ screen: readScreen() }))
+export const PhoneContent = forwardRef<PhoneContentHandle, { isDesktop?: boolean; startOn?: Screen }>(function PhoneContent({ isDesktop = false, startOn }, ref) {
+  const [{ screen: currentScreen, from }, setCurrent] = useState<{ screen: Screen; from?: Screen }>(() => ({ screen: startOn ?? readScreen() }))
   const [direction, setDirection] = useState(1)
   const reduceMotion = useReducedMotion()
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => {
-    const name = currentScreen === 'home' ? '' : currentScreen === 'about' ? 'About' : currentScreen[0].toUpperCase() + currentScreen.slice(1)
-    document.title = name ? `${name} - ${personalInfo.name}` : siteTitle
+    document.title = titleOf(currentScreen)
     return () => { document.title = siteTitle }
   }, [currentScreen])
   const show = (screen: Screen) => {

@@ -3,7 +3,7 @@ import { motion, useTransform } from 'framer-motion'
 import { track } from '@vercel/analytics'
 import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import { education, personalInfo, skillGroups } from '@/data/portfolio-data'
-import { readScreen, sectionOf, type Screen } from '@/lib/route'
+import { readScreen, sectionOf, siteTitle, type Screen } from '@/lib/route'
 import { preloadPhoneView, type View } from '@/lib/view'
 import { ChessPuzzle } from './ChessPuzzle'
 import { Tags } from './lists'
@@ -94,7 +94,10 @@ export default function PortfolioSite({ onViewChange }: { onViewChange: (view: V
   // The page renders after the browser has already looked for the link's target.
   useEffect(() => {
     // A link to a phone screen, such as /projects, opens the matching section here.
-    if (readScreen() !== 'home') window.history.replaceState({}, '', `/${window.location.search}#${sectionOf[readScreen()]}`)
+    if (readScreen() !== 'home') {
+      window.history.replaceState({}, '', `/${window.location.search}#${sectionOf[readScreen()]}`)
+      document.title = siteTitle
+    }
     if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
   }, [])
 

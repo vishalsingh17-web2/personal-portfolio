@@ -81,7 +81,7 @@ export function Opening({ onOpenPhone, onPhoneIntent }: { onOpenPhone: (screen?:
 
         <motion.div className="site-wrap opening-intro" style={still ? undefined : { x: introX, opacity: introOpacity, pointerEvents: introEvents, visibility: introVisible }}>
           {/* These words are already on screen from index.html, so they do not animate in again. */}
-          <p className="site-status">{personalInfo.title}</p>
+          <p className="site-status">{personalInfo.name}, {personalInfo.title}</p>
           <h1 id="hero-title">
             <span>Hi, I’m</span> <span>{personalInfo.firstName}.</span>
           </h1>
